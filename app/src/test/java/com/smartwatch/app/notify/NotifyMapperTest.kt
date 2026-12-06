@@ -2,7 +2,6 @@ package com.smartwatch.app.notify
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class NotifyMapperTest {
@@ -22,14 +21,15 @@ class NotifyMapperTest {
     }
 
     @Test
-    fun whatsappCallRoutesToCallBridgeNotNotify() {
+    fun whatsappCallMapsToPhoneTypeNotDropped() {
         val m = NotifyMapper.map(
             pkg = "com.whatsapp",
             title = "Alice",
             text = "Incoming video call",
             category = "call",
         )
-        assertNull("VoIP calls must go to CallBridge (0x43)", m)
+        org.junit.Assert.assertNotNull("VoIP must still reach the watch as type 0", m)
+        assertEquals(0, m!!.type) // NOTIFY_PHONE
         assertTrue(NotifyMapper.isVoipCall("com.whatsapp", "Alice", "Incoming video call", "call"))
     }
 
@@ -48,6 +48,34 @@ class NotifyMapperTest {
         assertNotNull(m)
         assertEquals("sent a sticker", m!!.text)
         assertEquals(7, m.type)
+    }
+
+    @Test
+    fun longBodyTruncatesWithEllipsis() {
+        val long = "word ".repeat(80).trim() // 399 chars
+        val out = NotifyMapper.fitBody(long)
+        org.junit.Assert.assertTrue("len=${out.length}", out.length <= NotifyMapper.WATCH_BODY_MAX + 1)
+        org.junit.Assert.assertTrue(out.endsWith("…"))
+        org.junit.Assert.assertTrue(out.startsWith("word word"))
+    }
+
+    @Test
+    fun multilineKeepsFirstLineReadable() {
+        val out = NotifyMapper.fitBody("hello there\nsecond line that is very long " + "x".repeat(200))
+        org.junit.Assert.assertFalse(out.contains('\n'))
+        org.junit.Assert.assertTrue(out.startsWith("hello there"))
+    }
+
+    @Test
+    fun shortBodyUntouched() {
+        org.junit.Assert.assertEquals("hey", NotifyMapper.fitBody("hey"))
+    }
+
+    @Test
+    fun titleFits17Bytes() {
+        val t = NotifyMapper.fitTitle("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        org.junit.Assert.assertTrue(t.encodeToByteArray().size <= NotifyMapper.WATCH_TITLE_MAX + 3) // + ellipsis UTF-8
+        org.junit.Assert.assertTrue(t.endsWith("…"))
     }
 
     private fun assertTrue(b: Boolean) {

@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
  *
  * WhatsApp optimizations vs JYouPro NLService:
  *  - stickers/media → readable "sent a sticker" etc. (NotifyMapper)
- *  - VoIP calls → CallBridge 0x43 accept/decline UI instead of 0x12 text
+ *  - long bodies → word-boundary truncate to watch screen budget (fitBody)
+ *  - VoIP calls → type-0 PHONE alert (NEVER 0x43 state=1: reboots the watch)
  */
 class WatchNotifyListener : NotificationListenerService() {
 
@@ -45,18 +46,26 @@ class WatchNotifyListener : NotificationListenerService() {
         val client = app.keepFit
         val calls = app.callBridge
 
-        // --- VoIP / WhatsApp call → in-call UI (not a text push) ---
+        // --- VoIP / WhatsApp call: type-0 PHONE alert, never 0x43 state=1 ---
         if (NotifyMapper.isVoipCall(pkg, title, text, category)) {
             calls.onVoipIncoming()
+            val who = NotifyMapper.fitTitle(title.trim().ifEmpty { pkg.substringAfterLast('.') })
+            val body = NotifyMapper.fitBody(
+                when {
+                    text.contains("video", ignoreCase = true) -> "WhatsApp video call"
+                    text.contains("voice", ignoreCase = true) -> "WhatsApp voice call"
+                    else -> "Incoming call"
+                }
+            )
+            val id = (System.currentTimeMillis() and 0x7FFFFFFF).toString()
+            scope.launch {
+                for (p in Packets.notifyPackets(id, Packets.NOTIFY_PHONE, who, body)) {
+                    client.send(p)
+                    delay(80)
+                }
+            }
             return
         }
-        // call cancelled / answered elsewhere
-        if (category == "call" && sbn.isClearable) {
-            // posted then removed quickly — removal path handles end
-        }
-
-        // clearable call notifications that disappear → end call UI
-        // (onNotificationRemoved covers this)
 
         val mapped = NotifyMapper.map(pkg, title, text, category) ?: return
         val key = "$pkg|${mapped.user}|${mapped.text}"

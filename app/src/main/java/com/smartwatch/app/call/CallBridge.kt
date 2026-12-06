@@ -34,10 +34,18 @@ class CallBridge(private val client: KeepFitClient) {
         push(mapped)
     }
 
-    /** VoIP incoming detected from notification listener. */
+    /**
+     * VoIP incoming detected from notification listener.
+     *
+     * HARDWARE CONSTRAINT (2026-12-06): do NOT send 0x43 state=1 — the GTR Mini
+     * firmware reboots (JYouPro only ever writes 0x43 zeros). Native accept/decline
+     * needs classic-HFP call indicators, which LE cannot inject. Until a
+     * ConnectionService approach exists, VoIP is surfaced as a type-0 PHONE
+     * notification by the listener instead of an in-call UI.
+     */
     fun onVoipIncoming() {
         activeVoip = true
-        push(STATE_INCOMING)
+        // intentionally no 0x43 non-zero push — see comment above
     }
 
     /** VoIP notification removed / answered on phone. */

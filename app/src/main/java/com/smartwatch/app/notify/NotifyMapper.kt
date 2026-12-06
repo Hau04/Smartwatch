@@ -8,13 +8,22 @@ import com.smartwatch.app.ble.Packets
  * Improvements over JYouPro (which only forwards raw tickerText):
  *  1. WhatsApp stickers / media placeholders → readable phrase
  *     (JYouPro shows "send a sticker" or the empty placeholder).
- *  2. WhatsApp / VoIP calls are NOT sent as 0x12 — they are routed to
- *     [com.smartwatch.app.call.CallBridge] so the watch gets the real
- *     accept/decline in-call UI (0x43), same as a cellular call.
+ *  2. Long bodies → [fitBody] word-boundary truncation (watch screen is short).
+ *  3. WhatsApp / VoIP calls → type-0 PHONE alert with clear wording.
+ *     NEVER push 0x43 state=1 — GTR Mini firmware reboots (JYouPro only
+ *     writes 0x43 zeros; native accept/decline needs classic HFP).
  */
 object NotifyMapper {
 
     data class Mapped(val type: Int, val user: String, val text: String)
+
+    /**
+     * Watch text budget. The GTR Mini screen only renders a short body;
+     * longer0x12 multi-packets are sent but cut off on-device (probed).
+     * Word-boundary truncate + ellipsis so the start of the message stays readable.
+     */
+    const val WATCH_BODY_MAX = 120
+    const val WATCH_TITLE_MAX = 17 // pack-2 title field is 17 bytes
 
     private val pkgType = mapOf(
         "com.whatsapp" to Packets.NOTIFY_WHATSAPP,
@@ -72,12 +81,44 @@ object NotifyMapper {
         category: String? = null,
         isWhatsApp: Boolean = pkg.startsWith("com.whatsapp"),
     ): Mapped? {
-        if (isVoipCall(pkg, title, text, category)) return null
+        if (isVoipCall(pkg, title, text, category)) {
+            // Fallback if caller didn't handle VoIP first: PHONE type, not dropped.
+            val type = Packets.NOTIFY_PHONE
+            val user = fitTitle(title.trim().ifEmpty { pkg.substringAfterLast('.') })
+            val body = fitBody(
+                if (text.contains("call", ignoreCase = true)) text else "Incoming call"
+            )
+            return Mapped(type, user, body)
+        }
 
         val type = pkgType[pkg] ?: guessType(pkg)
-        val user = title.trim().ifEmpty { pkg.substringAfterLast('.') }
-        val body = if (isWhatsApp) sanitizeWhatsApp(text) else text.trim().ifEmpty { "(empty)" }
-        return Mapped(type, user, body)
+        val user = fitTitle(title.trim().ifEmpty { pkg.substringAfterLast('.') })
+        val raw = if (isWhatsApp) sanitizeWhatsApp(text) else text.trim().ifEmpty { "(empty)" }
+        return Mapped(type, user, fitBody(raw))
+    }
+
+    /** Hard-cut title to the 17-byte pack-2 field (UTF-8 safe). */
+    fun fitTitle(title: String): String {
+        val bytes = title.encodeToByteArray()
+        if (bytes.size <= WATCH_TITLE_MAX) return title
+        var end = WATCH_TITLE_MAX
+        // back up to UTF-8 boundary
+        while (end > 0 && (bytes[end].toInt() and 0xC0) == 0x80) end--
+        return bytes.copyOf(end).decodeToString() + "…"
+    }
+
+    /**
+     * Fit body to what the watch screen can show: word-boundary truncate
+     * at [WATCH_BODY_MAX] chars with a trailing ellipsis. Multi-line → first line first.
+     */
+    fun fitBody(text: String, max: Int = WATCH_BODY_MAX): String {
+        val oneLine = text.replace('\n', ' ').replace('\r', ' ').trim()
+        if (oneLine.length <= max) return oneLine
+        val cut = oneLine.substring(0, max)
+        val sp = cut.lastIndexOf(' ')
+        // only prefer word boundary if it keeps most of the budget
+        val base = if (sp >= max * 2 / 3) cut.substring(0, sp) else cut
+        return base.trimEnd() + "…"
     }
 
     fun isVoipCall(pkg: String, title: String, text: String, category: String?): Boolean {
