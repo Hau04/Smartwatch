@@ -1,0 +1,50 @@
+name: Build wallpaper bin
+
+# Converts an image committed to the repo into the watch's proprietary
+# wallpaper.bin (JYouPro-compatible) and publishes it as a run artifact.
+# Manual trigger only.
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "Path to the image inside the repo (e.g. wallpapers/face.png)"
+        required: true
+        default: "wallpapers/sample.jpg"
+      shape:
+        description: "Crop shape"
+        type: choice
+        options:
+          - round
+          - square
+        default: round
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pillow
+
+      - name: Convert image to wallpaper.bin
+        env:
+          IMAGE: ${{ inputs.image }}
+          SHAPE: ${{ inputs.shape }}
+        run: python3 tools/wallpaper/wallpaper_convert.py "$IMAGE" wallpaper.bin --shape "$SHAPE"
+
+      - name: Upload wallpaper.bin
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallpaper-bin
+          path: wallpaper.bin
+          if-no-files-found: error
