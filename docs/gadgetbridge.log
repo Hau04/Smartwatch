@@ -1,0 +1,857 @@
+23:01:32.407 [main] INFO  n.f.g.Logging - Gadgetbridge version: 0.88.0-ab02d67 mainline debug
+23:01:32.413 [main] INFO  n.f.g.Logging - Android: SDK_INT=30 SECURITY_PATCH=2021-08-05
+23:01:37.616 [main] INFO  n.f.g.a.CameraActivity - Requesting camera permission
+23:01:38.855 [main] INFO  n.f.g.a.CameraActivity - Camera received event: OPEN_CAMERA
+23:01:38.864 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.camera_status_change
+23:01:40.721 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.camera_status_change
+23:01:50.741 [main] WARN  n.f.g.a.AbstractPreferenceFragment - Unknown preference class class com.bytehamster.lib.preferencesearch.SearchPreference for searchPreference, ignoring
+23:01:54.160 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Some location provider is enabled, assuming location is enabled
+23:01:54.161 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Permissions seems to be fine for scanning
+23:01:54.162 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Starting discovery
+23:01:54.164 [GBScanEventProcessor_4] INFO  n.f.g.a.d.GBScanEventProcessor - Device Found Processor Thread started.
+23:01:54.165 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Pre-adding already bonded device 02:42:4B:77:F9:2F
+23:01:54.165 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:01:54.167 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:2F for processing ([0000111e-0000-1000-8000-00805f9b34fb, 00000000-0000-1000-8000-00805f9b34fb, 00000000-0000-1000-8000-00805f9b34fb])
+23:01:54.168 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 02:42:4B:77:F9:2F
+23:01:54.170 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Starting BLE discovery
+23:01:54.170 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 02:42:4B:77:F9:2F for the first time
+23:01:54.177 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: Huafit GTR Mini, 02:42:4B:77:F9:2F
+23:01:54.178 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Bluetooth LE discovery started successfully
+23:01:54.178 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor -   supports uuid: 0000111e-0000-1000-8000-00805f9b34fb
+23:01:54.179 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Starting BT discovery
+23:01:54.179 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor -   supports uuid: 00000000-0000-1000-8000-00805f9b34fb
+23:01:54.181 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:01:54.184 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Discovery started successfully
+23:01:54.185 [GBScanEventProcessor_4] INFO  n.f.g.a.d.GBScanEventProcessor - Device 02:42:4B:77:F9:2F (Huafit GTR Mini) is supported as 'HUAFIT_GTR_MINI' without scanning services
+23:01:54.187 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:01:54.237 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:01:54.239 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_DISCOVERY_STARTED
+23:01:54.266 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 02:42:4B:77:F9:7A (Huafit GTR Mini): len=62, rssi=-56, uuids=1
+23:01:54.267 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:7A for processing ([0000fef5-0000-1000-8000-00805f9b34fb])
+23:01:54.268 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 1D:E6:74:1F:3B:99 (null): len=62, rssi=-50, uuids=null
+23:01:54.268 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 02:42:4B:77:F9:7A
+23:01:54.269 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 1D:E6:74:1F:3B:99 for processing (null)
+23:01:54.269 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 02:42:4B:77:F9:7A for the first time
+23:01:54.273 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 25:84:33:AD:B3:D7 (null): len=62, rssi=-50, uuids=null
+23:01:54.274 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 25:84:33:AD:B3:D7 for processing (null)
+23:01:54.276 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_FOUND 02:42:4B:77:F9:7A
+23:01:54.280 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:7A for processing (null)
+23:01:54.278 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: Huafit GTR Mini, 02:42:4B:77:F9:7A
+23:01:54.283 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor -   supports uuid: 0000fef5-0000-1000-8000-00805f9b34fb
+23:01:54.299 [GBScanEventProcessor_4] INFO  n.f.g.a.d.GBScanEventProcessor - Device 02:42:4B:77:F9:7A (Huafit GTR Mini) is supported as 'HUAFIT_GTR_MINI' without scanning services
+23:01:54.301 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 3
+23:01:54.302 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 1D:E6:74:1F:3B:99
+23:01:54.304 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 1D:E6:74:1F:3B:99 for the first time
+23:01:54.313 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 1D:E6:74:1F:3B:99
+23:01:54.315 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.317 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.318 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.319 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.322 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.324 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.326 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.328 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.331 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.333 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.334 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.337 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.340 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:01:54.342 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 1D:E6:74:1F:3B:99 with sdp
+23:01:54.348 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 2
+23:01:54.349 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 25:84:33:AD:B3:D7
+23:01:54.350 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 25:84:33:AD:B3:D7 for the first time
+23:01:54.352 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 25:84:33:AD:B3:D7
+23:01:54.356 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.360 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.362 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.364 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.368 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.369 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.371 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.374 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.376 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.379 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.384 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.386 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.388 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:01:54.390 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 25:84:33:AD:B3:D7 with sdp
+23:01:54.395 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 1
+23:01:54.397 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 02:42:4B:77:F9:7A
+23:01:54.399 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:01:54.417 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for B8:32:D8:F9:1E:B0 (ZL02CPRO): len=62, rssi=-98, uuids=null
+23:01:54.418 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling B8:32:D8:F9:1E:B0 for processing (null)
+23:01:54.419 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for B8:32:D8:F9:1E:B0
+23:01:54.421 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Found B8:32:D8:F9:1E:B0 for the first time
+23:01:54.425 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: ZL02CPRO, B8:32:D8:F9:1E:B0
+23:01:54.429 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.430 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.431 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.432 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.437 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.439 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.443 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.444 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.447 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.448 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.449 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.450 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.451 [GBScanEventProcessor_4] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:01:54.452 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for B8:32:D8:F9:1E:B0 with sdp
+23:01:54.453 [GBScanEventProcessor_4] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:01:55.512 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:01:55.521 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:01:55.530 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:01:55.535 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Using device candidate Huafit GTR Mini: 02:42:4B:77:F9:2F with coordinator class nodomain.freeyourgadget.gadgetbridge.devices.keepfit.HuafitGtrMiniCoordinator
+23:01:55.536 [GBScanEventProcessor_4] WARN  n.f.g.a.d.GBScanEventProcessor - Processing thread interrupted
+23:01:55.666 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:01:56.717 [main] DEBUG n.f.g.u.BondingUtil - Bonding initiated
+23:01:59.539 [main] INFO  n.f.g.u.GB - Already bonded with Huafit GTR Mini (02:42:4B:77:F9:2F), connecting…
+23:02:00.361 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_UUID 1D:E6:74:1F:3B:99
+23:02:00.367 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 1D:E6:74:1F:3B:99 for processing (null)
+23:02:00.400 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_UUID 25:84:33:AD:B3:D7
+23:02:00.404 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 25:84:33:AD:B3:D7 for processing (null)
+23:02:00.457 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_UUID B8:32:D8:F9:1E:B0
+23:02:00.459 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling B8:32:D8:F9:1E:B0 for processing (null)
+23:02:02.803 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:02:02.814 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:02:02.821 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:02:02.826 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Using device candidate Huafit GTR Mini: 02:42:4B:77:F9:2F with coordinator class nodomain.freeyourgadget.gadgetbridge.devices.keepfit.HuafitGtrMiniCoordinator
+23:02:02.971 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:02:03.846 [main] DEBUG n.f.g.u.BondingUtil - Bonding initiated
+23:02:04.977 [main] INFO  n.f.g.u.GB - Already bonded with Huafit GTR Mini (02:42:4B:77:F9:2F), connecting…
+23:02:06.700 [main] DEBUG n.f.g.u.BondingUtil - companionDeviceManagerBond 02:42:4B:77:F9:2F type 1 - treat as classic BT
+23:02:06.709 [main] DEBUG n.f.g.u.BondingUtil - Searching for 02:42:4B:77:F9:2F associations
+23:02:06.718 [main] DEBUG n.f.g.u.BondingUtil - Already associated with: 02:42:4B:77:F9:2F
+23:02:06.721 [main] INFO  n.f.g.u.BondingUtil - StartObserving - API 30 < 31 is too old
+23:02:06.724 [main] INFO  n.f.g.u.BondingUtil - The device has already been bonded through CompanionDeviceManager, using regular
+23:02:06.733 [main] ERROR n.f.g.u.BondingUtil - Bonding failed immediately! Huafit GTR Mini (02:42:4B:77:F9:2F) 1
+23:02:06.737 [main] ERROR n.f.g.u.BondingUtil - BluetoothClass: 240704
+23:02:06.740 [main] WARN  n.f.g.u.BondingUtil - For some reason the device is already bonded, but let's try first connect
+23:02:07.773 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.disconnect (02:42:4B:77:F9:2F)
+23:02:07.780 [main] DEBUG n.f.g.s.DeviceCommunicationService - stress test - dispose(normal)
+23:02:07.785 [main] INFO  n.f.g.s.d.k.KeepFitDeviceSupport - Dispose
+23:02:07.789 [main] DEBUG n.f.g.s.b.BtLEQueue(0) - disconnecting
+23:02:07.793 [BtLEQueue_0_out] DEBUG n.f.g.s.b.BtLEQueue(0) - Queue Dispatch Thread interrupted
+23:02:07.794 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:07.793 [BtLEQueue_0_in] DEBUG n.f.g.s.b.BtLEQueue(0) - finish thread BtLEQueue_0_in
+23:02:07.799 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.connect (02:42:4B:77:F9:2F)
+23:02:07.796 [BtLEQueue_0_out] DEBUG n.f.g.s.b.BtLEQueue(0) - finished thread BtLEQueue_0_out
+23:02:07.803 [main] DEBUG n.f.g.s.DeviceCommunicationService - Will attempt to connect to Device Huafit GTR Mini, 02:42:4B:77:F9:2F, NOT_CONNECTED
+23:02:07.807 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F create new device support
+23:02:07.813 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - created ServiceDeviceSupport for 02:42:4B:77:F9:2F
+23:02:07.816 [main] DEBUG n.f.g.s.b.BtLEQueue(1) - Initializing queue for 02:42:4B:77:F9:2F with threadIdx=1
+23:02:07.820 [BtLEQueue_1_out] DEBUG n.f.g.s.b.BtLEQueue(1) - started thread BtLEQueue_1_out for 02:42:4B:77:F9:2F
+23:02:07.821 [main] INFO  n.f.g.s.b.BtLEQueue(1) - Attempting to connect to Huafit GTR Mini
+23:02:07.821 [BtLEQueue_1_in] DEBUG n.f.g.s.b.BtLEQueue(1) - started thread BtLEQueue_1_in for 02:42:4B:77:F9:2F
+23:02:07.832 [main] DEBUG n.f.g.s.b.BtLEQueue(1) - new device connection state: CONNECTING
+23:02:07.834 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F connected:true firstTime:true
+23:02:07.846 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:07.853 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:07.862 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:08.077 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482927837, priority=0, category=null
+23:02:08.085 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:08.088 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:08.092 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482927847, priority=0, category=null
+23:02:08.099 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:08.103 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:08.105 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482927855, priority=0, category=null
+23:02:08.110 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:08.113 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:12.826 [main] WARN  n.f.g.s.b.BtLEQueue(1) - Timed out connecting to GATT for Huafit GTR Mini
+23:02:12.834 [main] DEBUG n.f.g.s.b.BtLEQueue(1) - handleDisconnected: GATT_CONNECTION_TIMEOUT
+23:02:12.839 [main] DEBUG n.f.g.s.b.BtLEQueue(1) - internal gatt callback set to null
+23:02:12.843 [main] WARN  n.f.g.s.b.BtLEQueue(1) - unhealthy disconnect 02:42:4B:77:F9:2F GATT_CONNECTION_TIMEOUT
+23:02:12.848 [main] DEBUG n.f.g.s.b.BtLEQueue(1) - disconnecting
+23:02:12.852 [main] INFO  n.f.g.s.b.BtLEQueue(1) - disconnecting BluetoothGatt
+23:02:12.862 [main] DEBUG n.f.g.s.b.BtLEQueue(1) - new device connection state: NOT_CONNECTED
+23:02:12.893 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:13.114 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482932867, priority=0, category=null
+23:02:13.121 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:13.125 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:19.421 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:02:19.429 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:02:19.434 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:02:19.438 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Using device candidate Huafit GTR Mini: 02:42:4B:77:F9:2F with coordinator class nodomain.freeyourgadget.gadgetbridge.devices.keepfit.HuafitGtrMiniCoordinator
+23:02:19.589 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:02:21.519 [main] DEBUG n.f.g.u.BondingUtil - Bonding initiated
+23:02:26.194 [main] INFO  n.f.g.u.GB - Already bonded with Huafit GTR Mini (02:42:4B:77:F9:2F), connecting…
+23:02:28.271 [main] DEBUG n.f.g.u.BondingUtil - companionDeviceManagerBond 02:42:4B:77:F9:2F type 1 - treat as classic BT
+23:02:28.275 [main] DEBUG n.f.g.u.BondingUtil - Searching for 02:42:4B:77:F9:2F associations
+23:02:28.282 [main] DEBUG n.f.g.u.BondingUtil - Already associated with: 02:42:4B:77:F9:2F
+23:02:28.286 [main] INFO  n.f.g.u.BondingUtil - StartObserving - API 30 < 31 is too old
+23:02:28.288 [main] INFO  n.f.g.u.BondingUtil - The device has already been bonded through CompanionDeviceManager, using regular
+23:02:28.297 [main] ERROR n.f.g.u.BondingUtil - Bonding failed immediately! Huafit GTR Mini (02:42:4B:77:F9:2F) 1
+23:02:28.302 [main] ERROR n.f.g.u.BondingUtil - BluetoothClass: 240704
+23:02:28.305 [main] WARN  n.f.g.u.BondingUtil - For some reason the device is already bonded, but let's try first connect
+23:02:29.336 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.disconnect (02:42:4B:77:F9:2F)
+23:02:29.342 [main] DEBUG n.f.g.s.DeviceCommunicationService - stress test - dispose(normal)
+23:02:29.345 [main] INFO  n.f.g.s.d.k.KeepFitDeviceSupport - Dispose
+23:02:29.347 [main] DEBUG n.f.g.s.b.BtLEQueue(1) - disconnecting
+23:02:29.349 [BtLEQueue_1_in] DEBUG n.f.g.s.b.BtLEQueue(1) - finish thread BtLEQueue_1_in
+23:02:29.350 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:29.350 [BtLEQueue_1_out] DEBUG n.f.g.s.b.BtLEQueue(1) - Queue Dispatch Thread interrupted
+23:02:29.353 [BtLEQueue_1_out] DEBUG n.f.g.s.b.BtLEQueue(1) - finished thread BtLEQueue_1_out
+23:02:29.354 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.connect (02:42:4B:77:F9:2F)
+23:02:29.357 [main] DEBUG n.f.g.s.DeviceCommunicationService - Will attempt to connect to Device Huafit GTR Mini, 02:42:4B:77:F9:2F, NOT_CONNECTED
+23:02:29.360 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F create new device support
+23:02:29.364 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - created ServiceDeviceSupport for 02:42:4B:77:F9:2F
+23:02:29.367 [main] DEBUG n.f.g.s.b.BtLEQueue(2) - Initializing queue for 02:42:4B:77:F9:2F with threadIdx=2
+23:02:29.370 [BtLEQueue_2_out] DEBUG n.f.g.s.b.BtLEQueue(2) - started thread BtLEQueue_2_out for 02:42:4B:77:F9:2F
+23:02:29.371 [main] INFO  n.f.g.s.b.BtLEQueue(2) - Attempting to connect to Huafit GTR Mini
+23:02:29.372 [BtLEQueue_2_in] DEBUG n.f.g.s.b.BtLEQueue(2) - started thread BtLEQueue_2_in for 02:42:4B:77:F9:2F
+23:02:29.379 [main] DEBUG n.f.g.s.b.BtLEQueue(2) - new device connection state: CONNECTING
+23:02:29.383 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F connected:true firstTime:true
+23:02:29.402 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:29.412 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:29.422 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:29.610 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482949388, priority=0, category=null
+23:02:29.615 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:29.619 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:29.624 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482949404, priority=0, category=null
+23:02:29.629 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:29.631 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:29.633 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482949414, priority=0, category=null
+23:02:29.637 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:29.639 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:33.023 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:02:33.031 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:02:33.036 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:02:33.040 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Using device candidate Huafit GTR Mini: 02:42:4B:77:F9:7A with coordinator class nodomain.freeyourgadget.gadgetbridge.devices.keepfit.HuafitGtrMiniCoordinator
+23:02:33.139 [main] DEBUG n.f.g.u.BondingUtil - Bonding initiated
+23:02:33.196 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:02:33.963 [main] INFO  n.f.g.u.GB - Creating bond with Huafit GTR Mini (02:42:4B:77:F9:7A)
+23:02:34.064 [main] INFO  n.f.g.u.GB - Please allow bonding process a few moments to complete.
+23:02:34.375 [main] WARN  n.f.g.s.b.BtLEQueue(2) - Timed out connecting to GATT for Huafit GTR Mini
+23:02:34.380 [main] DEBUG n.f.g.s.b.BtLEQueue(2) - handleDisconnected: GATT_CONNECTION_TIMEOUT
+23:02:34.384 [main] DEBUG n.f.g.s.b.BtLEQueue(2) - internal gatt callback set to null
+23:02:34.387 [main] WARN  n.f.g.s.b.BtLEQueue(2) - unhealthy disconnect 02:42:4B:77:F9:2F GATT_CONNECTION_TIMEOUT
+23:02:34.389 [main] DEBUG n.f.g.s.b.BtLEQueue(2) - disconnecting
+23:02:34.392 [main] INFO  n.f.g.s.b.BtLEQueue(2) - disconnecting BluetoothGatt
+23:02:34.400 [main] DEBUG n.f.g.s.b.BtLEQueue(2) - new device connection state: NOT_CONNECTED
+23:02:34.421 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:34.630 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482954404, priority=0, category=null
+23:02:34.636 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:34.638 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:34.935 [main] DEBUG n.f.g.u.BondingUtil - companionDeviceManagerBond 02:42:4B:77:F9:7A type 3 - treat as LE
+23:02:34.939 [main] DEBUG n.f.g.u.BondingUtil - Searching for 02:42:4B:77:F9:7A associations
+23:02:34.948 [main] DEBUG n.f.g.u.BondingUtil - Already associated with: 02:42:4B:77:F9:2F
+23:02:34.950 [main] DEBUG n.f.g.u.BondingUtil - Already associated with: 02:42:4B:77:F9:7A
+23:02:34.952 [main] INFO  n.f.g.u.BondingUtil - StartObserving - API 30 < 31 is too old
+23:02:34.953 [main] INFO  n.f.g.u.BondingUtil - The device has already been bonded through CompanionDeviceManager, using regular
+23:02:34.957 [main] INFO  n.f.g.u.BondingUtil - Bonding in progress...
+23:02:34.994 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_BOND_STATE_CHANGED
+23:02:34.997 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Bond state changed for 02:42:4B:77:F9:7A from BOND_NONE to BOND_BONDING, target address 02:42:4B:77:F9:7A
+23:02:34.999 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ignore due bonding state: BOND_BONDING
+23:02:50.209 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:02:50.215 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:02:50.220 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:02:50.224 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Using device candidate Huafit GTR Mini: 02:42:4B:77:F9:2F with coordinator class nodomain.freeyourgadget.gadgetbridge.devices.keepfit.HuafitGtrMiniCoordinator
+23:02:50.325 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:02:50.439 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_BOND_STATE_CHANGED
+23:02:50.441 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Bond state changed for 02:42:4B:77:F9:7A from BOND_BONDING to BOND_NONE, target address 02:42:4B:77:F9:7A
+23:02:50.443 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ignore due bonding state: BOND_NONE
+23:02:50.504 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:02:50.507 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:02:50.510 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:02:50.535 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:02:52.202 [main] DEBUG n.f.g.u.BondingUtil - Bonding initiated
+23:02:52.913 [main] INFO  n.f.g.u.GB - Already bonded with Huafit GTR Mini (02:42:4B:77:F9:2F), connecting…
+23:02:53.995 [main] DEBUG n.f.g.u.BondingUtil - companionDeviceManagerBond 02:42:4B:77:F9:2F type 1 - treat as classic BT
+23:02:53.999 [main] DEBUG n.f.g.u.BondingUtil - Searching for 02:42:4B:77:F9:2F associations
+23:02:54.006 [main] DEBUG n.f.g.u.BondingUtil - Already associated with: 02:42:4B:77:F9:2F
+23:02:54.009 [main] INFO  n.f.g.u.BondingUtil - StartObserving - API 30 < 31 is too old
+23:02:54.011 [main] INFO  n.f.g.u.BondingUtil - The device has already been bonded through CompanionDeviceManager, using regular
+23:02:54.018 [main] ERROR n.f.g.u.BondingUtil - Bonding failed immediately! Huafit GTR Mini (02:42:4B:77:F9:2F) 1
+23:02:54.022 [main] ERROR n.f.g.u.BondingUtil - BluetoothClass: 240704
+23:02:54.025 [main] WARN  n.f.g.u.BondingUtil - For some reason the device is already bonded, but let's try first connect
+23:02:55.050 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.disconnect (02:42:4B:77:F9:2F)
+23:02:55.055 [main] DEBUG n.f.g.s.DeviceCommunicationService - stress test - dispose(normal)
+23:02:55.057 [main] INFO  n.f.g.s.d.k.KeepFitDeviceSupport - Dispose
+23:02:55.060 [main] DEBUG n.f.g.s.b.BtLEQueue(2) - disconnecting
+23:02:55.063 [BtLEQueue_2_in] DEBUG n.f.g.s.b.BtLEQueue(2) - finish thread BtLEQueue_2_in
+23:02:55.064 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:55.064 [BtLEQueue_2_out] DEBUG n.f.g.s.b.BtLEQueue(2) - Queue Dispatch Thread interrupted
+23:02:55.066 [BtLEQueue_2_out] DEBUG n.f.g.s.b.BtLEQueue(2) - finished thread BtLEQueue_2_out
+23:02:55.069 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.connect (02:42:4B:77:F9:2F)
+23:02:55.071 [main] DEBUG n.f.g.s.DeviceCommunicationService - Will attempt to connect to Device Huafit GTR Mini, 02:42:4B:77:F9:2F, NOT_CONNECTED
+23:02:55.073 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F create new device support
+23:02:55.078 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - created ServiceDeviceSupport for 02:42:4B:77:F9:2F
+23:02:55.081 [main] DEBUG n.f.g.s.b.BtLEQueue(3) - Initializing queue for 02:42:4B:77:F9:2F with threadIdx=3
+23:02:55.084 [BtLEQueue_3_out] DEBUG n.f.g.s.b.BtLEQueue(3) - started thread BtLEQueue_3_out for 02:42:4B:77:F9:2F
+23:02:55.085 [main] INFO  n.f.g.s.b.BtLEQueue(3) - Attempting to connect to Huafit GTR Mini
+23:02:55.085 [BtLEQueue_3_in] DEBUG n.f.g.s.b.BtLEQueue(3) - started thread BtLEQueue_3_in for 02:42:4B:77:F9:2F
+23:02:55.093 [main] DEBUG n.f.g.s.b.BtLEQueue(3) - new device connection state: CONNECTING
+23:02:55.095 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F connected:true firstTime:true
+23:02:55.109 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:55.118 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:55.128 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:02:55.327 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482975098, priority=0, category=null
+23:02:55.333 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:55.335 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:55.346 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482975111, priority=0, category=null
+23:02:55.349 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:55.351 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:55.353 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482975120, priority=0, category=null
+23:02:55.356 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:02:55.357 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:02:56.914 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:02:56.919 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:02:56.923 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:02:56.926 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Using device candidate Huafit GTR Mini: 02:42:4B:77:F9:2F with coordinator class nodomain.freeyourgadget.gadgetbridge.devices.keepfit.HuafitGtrMiniCoordinator
+23:02:57.026 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:00.091 [main] WARN  n.f.g.s.b.BtLEQueue(3) - Timed out connecting to GATT for Huafit GTR Mini
+23:03:00.095 [main] DEBUG n.f.g.s.b.BtLEQueue(3) - handleDisconnected: GATT_CONNECTION_TIMEOUT
+23:03:00.098 [main] DEBUG n.f.g.s.b.BtLEQueue(3) - internal gatt callback set to null
+23:03:00.100 [main] WARN  n.f.g.s.b.BtLEQueue(3) - unhealthy disconnect 02:42:4B:77:F9:2F GATT_CONNECTION_TIMEOUT
+23:03:00.103 [main] DEBUG n.f.g.s.b.BtLEQueue(3) - disconnecting
+23:03:00.105 [main] INFO  n.f.g.s.b.BtLEQueue(3) - disconnecting BluetoothGatt
+23:03:00.113 [main] DEBUG n.f.g.s.b.BtLEQueue(3) - new device connection state: NOT_CONNECTED
+23:03:00.137 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:00.362 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482980118, priority=0, category=null
+23:03:00.369 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:00.372 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:02.304 [main] DEBUG n.f.g.u.BondingUtil - Bonding initiated
+23:03:04.851 [main] INFO  n.f.g.u.GB - Trying to connect to: Huafit GTR Mini
+23:03:04.934 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.disconnect (02:42:4B:77:F9:2F)
+23:03:04.936 [main] DEBUG n.f.g.s.DeviceCommunicationService - stress test - dispose(normal)
+23:03:04.940 [main] INFO  n.f.g.s.d.k.KeepFitDeviceSupport - Dispose
+23:03:04.942 [main] DEBUG n.f.g.s.b.BtLEQueue(3) - disconnecting
+23:03:04.944 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:04.945 [BtLEQueue_3_out] DEBUG n.f.g.s.b.BtLEQueue(3) - Queue Dispatch Thread interrupted
+23:03:04.947 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.connect (02:42:4B:77:F9:2F)
+23:03:04.949 [main] DEBUG n.f.g.s.DeviceCommunicationService - Will attempt to connect to Device Huafit GTR Mini, 02:42:4B:77:F9:2F, NOT_CONNECTED
+23:03:04.948 [BtLEQueue_3_out] DEBUG n.f.g.s.b.BtLEQueue(3) - finished thread BtLEQueue_3_out
+23:03:04.951 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F create new device support
+23:03:04.944 [BtLEQueue_3_in] DEBUG n.f.g.s.b.BtLEQueue(3) - finish thread BtLEQueue_3_in
+23:03:04.954 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - created ServiceDeviceSupport for 02:42:4B:77:F9:2F
+23:03:04.956 [main] DEBUG n.f.g.s.b.BtLEQueue(4) - Initializing queue for 02:42:4B:77:F9:2F with threadIdx=4
+23:03:04.959 [BtLEQueue_4_out] DEBUG n.f.g.s.b.BtLEQueue(4) - started thread BtLEQueue_4_out for 02:42:4B:77:F9:2F
+23:03:04.960 [main] INFO  n.f.g.s.b.BtLEQueue(4) - Attempting to connect to Huafit GTR Mini
+23:03:04.960 [BtLEQueue_4_in] DEBUG n.f.g.s.b.BtLEQueue(4) - started thread BtLEQueue_4_in for 02:42:4B:77:F9:2F
+23:03:04.966 [main] DEBUG n.f.g.s.b.BtLEQueue(4) - new device connection state: CONNECTING
+23:03:04.967 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F connected:true firstTime:true
+23:03:04.981 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:04.984 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:04.986 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:05.035 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:05.048 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:05.059 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:05.061 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:05.244 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482985024, priority=0, category=null
+23:03:05.248 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:05.250 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:05.255 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482985036, priority=0, category=null
+23:03:05.259 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:05.260 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:05.264 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482985050, priority=0, category=null
+23:03:05.267 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:05.268 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:05.385 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:05.388 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:05.392 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:05.399 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:05.403 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:05.407 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:05.426 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:05.428 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:09.687 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Some location provider is enabled, assuming location is enabled
+23:03:09.688 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Permissions seems to be fine for scanning
+23:03:09.689 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Starting discovery
+23:03:09.691 [GBScanEventProcessor_5] INFO  n.f.g.a.d.GBScanEventProcessor - Device Found Processor Thread started.
+23:03:09.692 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Pre-adding already bonded device 02:42:4B:77:F9:2F
+23:03:09.692 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:09.694 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:2F for processing ([0000111e-0000-1000-8000-00805f9b34fb, 00000000-0000-1000-8000-00805f9b34fb, 00000000-0000-1000-8000-00805f9b34fb])
+23:03:09.694 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 02:42:4B:77:F9:2F
+23:03:09.695 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 02:42:4B:77:F9:2F for the first time
+23:03:09.696 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Starting BLE discovery
+23:03:09.701 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Bluetooth LE discovery started successfully
+23:03:09.702 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Starting BT discovery
+23:03:09.703 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: Huafit GTR Mini, 02:42:4B:77:F9:2F
+23:03:09.704 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:09.704 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor -   supports uuid: 0000111e-0000-1000-8000-00805f9b34fb
+23:03:09.705 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor -   supports uuid: 00000000-0000-1000-8000-00805f9b34fb
+23:03:09.706 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Discovery started successfully
+23:03:09.716 [GBScanEventProcessor_5] INFO  n.f.g.a.d.GBScanEventProcessor - Device 02:42:4B:77:F9:2F (Huafit GTR Mini) is supported as 'HUAFIT_GTR_MINI' without scanning services
+23:03:09.718 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:09.758 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:09.762 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_DISCOVERY_STARTED
+23:03:09.775 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for B8:32:D8:F9:1E:B0 (ZL02CPRO): len=62, rssi=-93, uuids=null
+23:03:09.776 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling B8:32:D8:F9:1E:B0 for processing (null)
+23:03:09.777 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for B8:32:D8:F9:1E:B0
+23:03:09.778 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Found B8:32:D8:F9:1E:B0 for the first time
+23:03:09.785 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: ZL02CPRO, B8:32:D8:F9:1E:B0
+23:03:09.786 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.787 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.788 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.789 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.793 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.794 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.796 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_FOUND 02:42:4B:77:F9:7A
+23:03:09.796 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.797 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.798 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:7A for processing (null)
+23:03:09.798 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.798 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 02:42:4B:77:F9:7A (Huafit GTR Mini): len=62, rssi=-54, uuids=1
+23:03:09.798 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.799 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:7A for processing ([0000fef5-0000-1000-8000-00805f9b34fb])
+23:03:09.799 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.801 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.802 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for ZL02CPRO: B8:32:D8:F9:1E:B0
+23:03:09.803 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for B8:32:D8:F9:1E:B0 with sdp
+23:03:09.806 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 1D:E6:74:1F:3B:99 (null): len=62, rssi=-43, uuids=null
+23:03:09.807 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 1D:E6:74:1F:3B:99 for processing (null)
+23:03:09.808 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 25:84:33:AD:B3:D7 (null): len=62, rssi=-43, uuids=null
+23:03:09.808 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 3
+23:03:09.810 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 25:84:33:AD:B3:D7 for processing (null)
+23:03:09.811 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 2 events for 02:42:4B:77:F9:7A
+23:03:09.811 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 02:42:4B:77:F9:7A for the first time
+23:03:09.814 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: Huafit GTR Mini, 02:42:4B:77:F9:7A
+23:03:09.814 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor -   supports uuid: 0000fef5-0000-1000-8000-00805f9b34fb
+23:03:09.819 [GBScanEventProcessor_5] INFO  n.f.g.a.d.GBScanEventProcessor - Device 02:42:4B:77:F9:7A (Huafit GTR Mini) is supported as 'HUAFIT_GTR_MINI' without scanning services
+23:03:09.820 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 3
+23:03:09.822 [GBScanEventProcessor_5] WARN  n.f.g.a.d.GBScanEventProcessor - Attempted to process 02:42:4B:77:F9:7A, but found no events
+23:03:09.822 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 2
+23:03:09.823 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 1D:E6:74:1F:3B:99
+23:03:09.823 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 1D:E6:74:1F:3B:99 for the first time
+23:03:09.827 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 1D:E6:74:1F:3B:99
+23:03:09.829 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.830 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.830 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.830 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.832 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.832 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.833 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.833 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.833 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.834 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.834 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.835 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.835 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.836 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 1D:E6:74:1F:3B:99 with sdp
+23:03:09.837 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 1
+23:03:09.838 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 25:84:33:AD:B3:D7
+23:03:09.839 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 25:84:33:AD:B3:D7 for the first time
+23:03:09.842 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 25:84:33:AD:B3:D7
+23:03:09.843 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.844 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.844 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.844 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.846 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.847 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.847 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.848 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.848 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.848 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.848 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.849 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 02:42:4B:77:F9:7A (Huafit GTR Mini): len=62, rssi=-46, uuids=1
+23:03:09.849 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.849 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.849 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:7A for processing ([0000fef5-0000-1000-8000-00805f9b34fb])
+23:03:09.850 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 25:84:33:AD:B3:D7 with sdp
+23:03:09.851 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 1
+23:03:09.852 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 02:42:4B:77:F9:7A
+23:03:09.853 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:09.912 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 1D:E6:74:1F:3B:99 (null): len=62, rssi=-48, uuids=null
+23:03:09.913 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 1D:E6:74:1F:3B:99 for processing (null)
+23:03:09.913 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 1D:E6:74:1F:3B:99
+23:03:09.913 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 1D:E6:74:1F:3B:99 for the first time
+23:03:09.914 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 25:84:33:AD:B3:D7 (null): len=62, rssi=-47, uuids=null
+23:03:09.915 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 25:84:33:AD:B3:D7 for processing (null)
+23:03:09.916 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 1D:E6:74:1F:3B:99
+23:03:09.917 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.917 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.917 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.917 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.919 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.919 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.920 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.921 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.922 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.922 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.923 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.925 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.925 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:09.926 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 1D:E6:74:1F:3B:99 with sdp
+23:03:09.927 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 1
+23:03:09.928 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 25:84:33:AD:B3:D7
+23:03:09.928 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 25:84:33:AD:B3:D7 for the first time
+23:03:09.930 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 25:84:33:AD:B3:D7
+23:03:09.931 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.932 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.932 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.932 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.933 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.934 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.934 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.934 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.935 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.935 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.935 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.936 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.937 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:09.938 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 25:84:33:AD:B3:D7 with sdp
+23:03:09.939 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:09.961 [main] WARN  n.f.g.s.b.BtLEQueue(4) - Timed out connecting to GATT for Huafit GTR Mini
+23:03:09.962 [main] DEBUG n.f.g.s.b.BtLEQueue(4) - handleDisconnected: GATT_CONNECTION_TIMEOUT
+23:03:09.963 [main] DEBUG n.f.g.s.b.BtLEQueue(4) - internal gatt callback set to null
+23:03:09.963 [main] WARN  n.f.g.s.b.BtLEQueue(4) - unhealthy disconnect 02:42:4B:77:F9:2F GATT_CONNECTION_TIMEOUT
+23:03:09.963 [main] DEBUG n.f.g.s.b.BtLEQueue(4) - disconnecting
+23:03:09.963 [main] INFO  n.f.g.s.b.BtLEQueue(4) - disconnecting BluetoothGatt
+23:03:09.965 [main] DEBUG n.f.g.s.b.BtLEQueue(4) - new device connection state: NOT_CONNECTED
+23:03:09.972 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:10.177 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482989966, priority=0, category=null
+23:03:10.179 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:10.180 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:11.315 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 1D:E6:74:1F:3B:99 (null): len=62, rssi=-57, uuids=null
+23:03:11.318 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 1D:E6:74:1F:3B:99 for processing (null)
+23:03:11.320 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 25:84:33:AD:B3:D7 (null): len=62, rssi=-56, uuids=null
+23:03:11.321 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 1D:E6:74:1F:3B:99
+23:03:11.322 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 25:84:33:AD:B3:D7 for processing (null)
+23:03:11.323 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 1D:E6:74:1F:3B:99 for the first time
+23:03:11.328 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 1D:E6:74:1F:3B:99
+23:03:11.331 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.332 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.333 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.333 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.336 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.337 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.338 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.339 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.340 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.341 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.342 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.346 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.347 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:11.348 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 1D:E6:74:1F:3B:99 with sdp
+23:03:11.348 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 02:42:4B:77:F9:7A (Huafit GTR Mini): len=62, rssi=-52, uuids=1
+23:03:11.348 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:7A for processing ([0000fef5-0000-1000-8000-00805f9b34fb])
+23:03:11.349 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 2
+23:03:11.350 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:11.350 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 25:84:33:AD:B3:D7
+23:03:11.350 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 25:84:33:AD:B3:D7 for the first time
+23:03:11.353 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 25:84:33:AD:B3:D7
+23:03:11.356 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.358 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.359 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.361 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.363 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.363 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.364 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.364 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.364 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.365 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.365 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.366 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.367 [GBScanEventProcessor_5] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:11.367 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 25:84:33:AD:B3:D7 with sdp
+23:03:11.368 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 1
+23:03:11.369 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 02:42:4B:77:F9:7A
+23:03:11.372 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:11.411 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 02:42:4B:77:F9:7A (Huafit GTR Mini): len=62, rssi=-56, uuids=1
+23:03:11.412 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:7A for processing ([0000fef5-0000-1000-8000-00805f9b34fb])
+23:03:11.414 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 02:42:4B:77:F9:7A
+23:03:11.416 [GBScanEventProcessor_5] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:11.425 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:11.430 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:11.434 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:11.435 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Using device candidate Huafit GTR Mini: 02:42:4B:77:F9:2F with coordinator class nodomain.freeyourgadget.gadgetbridge.devices.keepfit.HuafitGtrMiniCoordinator
+23:03:11.437 [GBScanEventProcessor_5] WARN  n.f.g.a.d.GBScanEventProcessor - Processing thread interrupted
+23:03:11.522 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:12.719 [main] DEBUG n.f.g.u.BondingUtil - Bonding initiated
+23:03:13.620 [main] INFO  n.f.g.u.GB - Already bonded with Huafit GTR Mini (02:42:4B:77:F9:2F), connecting…
+23:03:15.613 [main] DEBUG n.f.g.u.BondingUtil - companionDeviceManagerBond 02:42:4B:77:F9:2F type 1 - treat as classic BT
+23:03:15.621 [main] DEBUG n.f.g.u.BondingUtil - Searching for 02:42:4B:77:F9:2F associations
+23:03:15.629 [main] DEBUG n.f.g.u.BondingUtil - Already associated with: 02:42:4B:77:F9:2F
+23:03:15.631 [main] INFO  n.f.g.u.BondingUtil - StartObserving - API 30 < 31 is too old
+23:03:15.632 [main] INFO  n.f.g.u.BondingUtil - The device has already been bonded through CompanionDeviceManager, using regular
+23:03:15.638 [main] ERROR n.f.g.u.BondingUtil - Bonding failed immediately! Huafit GTR Mini (02:42:4B:77:F9:2F) 1
+23:03:15.641 [main] ERROR n.f.g.u.BondingUtil - BluetoothClass: 240704
+23:03:15.644 [main] WARN  n.f.g.u.BondingUtil - For some reason the device is already bonded, but let's try first connect
+23:03:15.817 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_UUID B8:32:D8:F9:1E:B0
+23:03:15.820 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling B8:32:D8:F9:1E:B0 for processing (null)
+23:03:15.865 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_UUID 1D:E6:74:1F:3B:99
+23:03:15.866 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 1D:E6:74:1F:3B:99 for processing (null)
+23:03:15.878 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_UUID 25:84:33:AD:B3:D7
+23:03:15.879 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 25:84:33:AD:B3:D7 for processing (null)
+23:03:16.679 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.disconnect (02:42:4B:77:F9:2F)
+23:03:16.683 [main] DEBUG n.f.g.s.DeviceCommunicationService - stress test - dispose(normal)
+23:03:16.685 [main] INFO  n.f.g.s.d.k.KeepFitDeviceSupport - Dispose
+23:03:16.686 [main] DEBUG n.f.g.s.b.BtLEQueue(4) - disconnecting
+23:03:16.688 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:16.689 [BtLEQueue_4_out] DEBUG n.f.g.s.b.BtLEQueue(4) - Queue Dispatch Thread interrupted
+23:03:16.691 [BtLEQueue_4_in] DEBUG n.f.g.s.b.BtLEQueue(4) - finish thread BtLEQueue_4_in
+23:03:16.693 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.connect (02:42:4B:77:F9:2F)
+23:03:16.691 [BtLEQueue_4_out] DEBUG n.f.g.s.b.BtLEQueue(4) - finished thread BtLEQueue_4_out
+23:03:16.695 [main] DEBUG n.f.g.s.DeviceCommunicationService - Will attempt to connect to Device Huafit GTR Mini, 02:42:4B:77:F9:2F, NOT_CONNECTED
+23:03:16.698 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F create new device support
+23:03:16.704 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - created ServiceDeviceSupport for 02:42:4B:77:F9:2F
+23:03:16.707 [main] DEBUG n.f.g.s.b.BtLEQueue(5) - Initializing queue for 02:42:4B:77:F9:2F with threadIdx=5
+23:03:16.710 [BtLEQueue_5_out] DEBUG n.f.g.s.b.BtLEQueue(5) - started thread BtLEQueue_5_out for 02:42:4B:77:F9:2F
+23:03:16.711 [main] INFO  n.f.g.s.b.BtLEQueue(5) - Attempting to connect to Huafit GTR Mini
+23:03:16.711 [BtLEQueue_5_in] DEBUG n.f.g.s.b.BtLEQueue(5) - started thread BtLEQueue_5_in for 02:42:4B:77:F9:2F
+23:03:16.719 [main] DEBUG n.f.g.s.b.BtLEQueue(5) - new device connection state: CONNECTING
+23:03:16.721 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F connected:true firstTime:true
+23:03:16.737 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:16.749 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:16.759 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:16.960 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482996724, priority=0, category=null
+23:03:16.966 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:16.968 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:16.970 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482996739, priority=0, category=null
+23:03:16.974 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:16.976 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:16.977 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796482996750, priority=0, category=null
+23:03:16.981 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:16.982 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:17.535 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:17.543 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:17.546 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:17.549 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Using device candidate Huafit GTR Mini: 02:42:4B:77:F9:2F with coordinator class nodomain.freeyourgadget.gadgetbridge.devices.keepfit.HuafitGtrMiniCoordinator
+23:03:17.694 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:18.465 [main] DEBUG n.f.g.u.BondingUtil - Bonding initiated
+23:03:19.216 [main] INFO  n.f.g.u.GB - Already bonded with Huafit GTR Mini (02:42:4B:77:F9:2F), connecting…
+23:03:21.714 [main] WARN  n.f.g.s.b.BtLEQueue(5) - Timed out connecting to GATT for Huafit GTR Mini
+23:03:21.716 [main] DEBUG n.f.g.s.b.BtLEQueue(5) - handleDisconnected: GATT_CONNECTION_TIMEOUT
+23:03:21.717 [main] DEBUG n.f.g.s.b.BtLEQueue(5) - internal gatt callback set to null
+23:03:21.718 [main] WARN  n.f.g.s.b.BtLEQueue(5) - unhealthy disconnect 02:42:4B:77:F9:2F GATT_CONNECTION_TIMEOUT
+23:03:21.719 [main] DEBUG n.f.g.s.b.BtLEQueue(5) - disconnecting
+23:03:21.720 [main] INFO  n.f.g.s.b.BtLEQueue(5) - disconnecting BluetoothGatt
+23:03:21.726 [main] DEBUG n.f.g.s.b.BtLEQueue(5) - new device connection state: NOT_CONNECTED
+23:03:21.752 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:21.967 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796483001730, priority=0, category=null
+23:03:21.975 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:21.978 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:22.353 [main] DEBUG n.f.g.u.BondingUtil - companionDeviceManagerBond 02:42:4B:77:F9:2F type 1 - treat as classic BT
+23:03:22.358 [main] DEBUG n.f.g.u.BondingUtil - Searching for 02:42:4B:77:F9:2F associations
+23:03:22.364 [main] DEBUG n.f.g.u.BondingUtil - Already associated with: 02:42:4B:77:F9:2F
+23:03:22.366 [main] INFO  n.f.g.u.BondingUtil - StartObserving - API 30 < 31 is too old
+23:03:22.367 [main] INFO  n.f.g.u.BondingUtil - The device has already been bonded through CompanionDeviceManager, using regular
+23:03:22.373 [main] ERROR n.f.g.u.BondingUtil - Bonding failed immediately! Huafit GTR Mini (02:42:4B:77:F9:2F) 1
+23:03:22.376 [main] ERROR n.f.g.u.BondingUtil - BluetoothClass: 240704
+23:03:22.378 [main] WARN  n.f.g.u.BondingUtil - For some reason the device is already bonded, but let's try first connect
+23:03:23.410 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.disconnect (02:42:4B:77:F9:2F)
+23:03:23.413 [main] DEBUG n.f.g.s.DeviceCommunicationService - stress test - dispose(normal)
+23:03:23.414 [main] INFO  n.f.g.s.d.k.KeepFitDeviceSupport - Dispose
+23:03:23.414 [main] DEBUG n.f.g.s.b.BtLEQueue(5) - disconnecting
+23:03:23.415 [BtLEQueue_5_in] DEBUG n.f.g.s.b.BtLEQueue(5) - finish thread BtLEQueue_5_in
+23:03:23.416 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:23.415 [BtLEQueue_5_out] DEBUG n.f.g.s.b.BtLEQueue(5) - Queue Dispatch Thread interrupted
+23:03:23.417 [BtLEQueue_5_out] DEBUG n.f.g.s.b.BtLEQueue(5) - finished thread BtLEQueue_5_out
+23:03:23.418 [main] DEBUG n.f.g.s.DeviceCommunicationService - Service startcommand: nodomain.freeyourgadget.gadgetbridge.devices.action.connect (02:42:4B:77:F9:2F)
+23:03:23.419 [main] DEBUG n.f.g.s.DeviceCommunicationService - Will attempt to connect to Device Huafit GTR Mini, 02:42:4B:77:F9:2F, NOT_CONNECTED
+23:03:23.421 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F create new device support
+23:03:23.424 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - created ServiceDeviceSupport for 02:42:4B:77:F9:2F
+23:03:23.426 [main] DEBUG n.f.g.s.b.BtLEQueue(6) - Initializing queue for 02:42:4B:77:F9:2F with threadIdx=6
+23:03:23.429 [BtLEQueue_6_out] DEBUG n.f.g.s.b.BtLEQueue(6) - started thread BtLEQueue_6_out for 02:42:4B:77:F9:2F
+23:03:23.430 [main] INFO  n.f.g.s.b.BtLEQueue(6) - Attempting to connect to Huafit GTR Mini
+23:03:23.430 [BtLEQueue_6_in] DEBUG n.f.g.s.b.BtLEQueue(6) - started thread BtLEQueue_6_in for 02:42:4B:77:F9:2F
+23:03:23.437 [main] DEBUG n.f.g.s.b.BtLEQueue(6) - new device connection state: CONNECTING
+23:03:23.439 [main] DEBUG n.f.g.s.DeviceCommunicationService - connectToDevice - 02:42:4B:77:F9:2F connected:true firstTime:true
+23:03:23.455 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:23.467 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:23.480 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:23.681 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796483003443, priority=0, category=null
+23:03:23.690 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:23.693 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:23.695 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796483003457, priority=0, category=null
+23:03:23.699 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:23.700 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:23.702 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796483003468, priority=0, category=null
+23:03:23.706 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:23.707 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:28.434 [main] WARN  n.f.g.s.b.BtLEQueue(6) - Timed out connecting to GATT for Huafit GTR Mini
+23:03:28.439 [main] DEBUG n.f.g.s.b.BtLEQueue(6) - handleDisconnected: GATT_CONNECTION_TIMEOUT
+23:03:28.441 [main] DEBUG n.f.g.s.b.BtLEQueue(6) - internal gatt callback set to null
+23:03:28.443 [main] WARN  n.f.g.s.b.BtLEQueue(6) - unhealthy disconnect 02:42:4B:77:F9:2F GATT_CONNECTION_TIMEOUT
+23:03:28.446 [main] DEBUG n.f.g.s.b.BtLEQueue(6) - disconnecting
+23:03:28.447 [main] INFO  n.f.g.s.b.BtLEQueue(6) - disconnecting BluetoothGatt
+23:03:28.455 [main] DEBUG n.f.g.s.b.BtLEQueue(6) - new device connection state: NOT_CONNECTED
+23:03:28.477 [main] INFO  n.f.g.s.DeviceCommunicationService - Setting broadcast receivers to: false
+23:03:28.687 [main] DEBUG n.f.g.e.NotificationListener - Notification 1 posted: packageName=nodomain.freeyourgadget.gadgetbridge, when=1796483008460, priority=0, category=null
+23:03:28.693 [main] INFO  n.f.g.e.NotificationListener - Not forwarding notification, screen seems to be on and settings do not allow this
+23:03:28.695 [main] INFO  n.f.g.e.NotificationListener - Ignoring notification: nodomain.freeyourgadget.gadgetbridge
+23:03:37.349 [main] DEBUG n.f.g.e.NotificationListener - Got action: android.intent.action.DREAMING_STARTED
+23:03:37.512 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:37.516 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:37.518 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:37.558 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:37.572 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:37.580 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:37.587 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:37.640 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:37.768 [main] DEBUG n.f.g.e.NotificationListener - Got action: android.intent.action.DREAMING_STOPPED
+23:03:45.569 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:45.573 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:45.575 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:45.611 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:45.931 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:45.934 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:45.936 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:45.940 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:45.944 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:45.946 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:45.964 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:45.965 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:49.942 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Some location provider is enabled, assuming location is enabled
+23:03:49.943 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Permissions seems to be fine for scanning
+23:03:49.944 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Starting discovery
+23:03:49.945 [GBScanEventProcessor_6] INFO  n.f.g.a.d.GBScanEventProcessor - Device Found Processor Thread started.
+23:03:49.946 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Pre-adding already bonded device 02:42:4B:77:F9:2F
+23:03:49.946 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:49.947 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:2F for processing ([0000111e-0000-1000-8000-00805f9b34fb, 00000000-0000-1000-8000-00805f9b34fb, 00000000-0000-1000-8000-00805f9b34fb])
+23:03:49.949 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 02:42:4B:77:F9:2F
+23:03:49.949 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 02:42:4B:77:F9:2F for the first time
+23:03:49.950 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Starting BLE discovery
+23:03:49.952 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: Huafit GTR Mini, 02:42:4B:77:F9:2F
+23:03:49.955 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor -   supports uuid: 0000111e-0000-1000-8000-00805f9b34fb
+23:03:49.955 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor -   supports uuid: 00000000-0000-1000-8000-00805f9b34fb
+23:03:49.956 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Bluetooth LE discovery started successfully
+23:03:49.956 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Starting BT discovery
+23:03:49.957 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:49.960 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Discovery started successfully
+23:03:49.965 [GBScanEventProcessor_6] INFO  n.f.g.a.d.GBScanEventProcessor - Device 02:42:4B:77:F9:2F (Huafit GTR Mini) is supported as 'HUAFIT_GTR_MINI' without scanning services
+23:03:49.966 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:50.014 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:50.015 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_DISCOVERY_STARTED
+23:03:50.043 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 1D:E6:74:1F:3B:99 (null): len=62, rssi=-57, uuids=null
+23:03:50.043 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 1D:E6:74:1F:3B:99 for processing (null)
+23:03:50.044 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 25:84:33:AD:B3:D7 (null): len=62, rssi=-56, uuids=null
+23:03:50.044 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 1D:E6:74:1F:3B:99
+23:03:50.044 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 25:84:33:AD:B3:D7 for processing (null)
+23:03:50.044 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 1D:E6:74:1F:3B:99 for the first time
+23:03:50.049 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 1D:E6:74:1F:3B:99
+23:03:50.050 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.051 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.052 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.052 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.053 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.054 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.055 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.055 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.056 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.058 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.059 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.062 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.063 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.064 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 1D:E6:74:1F:3B:99 with sdp
+23:03:50.066 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 1
+23:03:50.067 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 25:84:33:AD:B3:D7
+23:03:50.067 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 25:84:33:AD:B3:D7 for the first time
+23:03:50.069 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 25:84:33:AD:B3:D7
+23:03:50.070 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.070 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.070 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.070 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.072 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.072 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.073 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.073 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.074 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.074 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.075 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.078 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.079 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.079 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 25:84:33:AD:B3:D7 with sdp
+23:03:50.080 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:50.141 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 1D:E6:74:1F:3B:99 (null): len=62, rssi=-56, uuids=null
+23:03:50.142 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 1D:E6:74:1F:3B:99 for processing (null)
+23:03:50.144 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 25:84:33:AD:B3:D7 (null): len=62, rssi=-56, uuids=null
+23:03:50.144 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 1D:E6:74:1F:3B:99
+23:03:50.145 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 25:84:33:AD:B3:D7 for processing (null)
+23:03:50.145 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 1D:E6:74:1F:3B:99 for the first time
+23:03:50.148 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 1D:E6:74:1F:3B:99
+23:03:50.149 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.150 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.150 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.150 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.152 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.152 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.153 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.153 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.153 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.153 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.153 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.154 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.155 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 1D:E6:74:1F:3B:99
+23:03:50.155 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 1D:E6:74:1F:3B:99 with sdp
+23:03:50.156 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 1
+23:03:50.156 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 25:84:33:AD:B3:D7
+23:03:50.156 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 25:84:33:AD:B3:D7 for the first time
+23:03:50.159 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: (unknown), 25:84:33:AD:B3:D7
+23:03:50.162 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.162 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.162 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.163 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.164 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.165 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.165 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.165 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.165 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.166 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.166 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.167 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.167 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for (unknown): 25:84:33:AD:B3:D7
+23:03:50.167 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Fetching uuids for 25:84:33:AD:B3:D7 with sdp
+23:03:50.168 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:50.243 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - ACTION_FOUND 02:42:4B:77:F9:7A
+23:03:50.245 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:7A for processing (null)
+23:03:50.246 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - BLE scan record for 02:42:4B:77:F9:7A (Huafit GTR Mini): len=62, rssi=-54, uuids=1
+23:03:50.246 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 02:42:4B:77:F9:7A
+23:03:50.247 [main] DEBUG n.f.g.a.d.GBScanEventProcessor - Scheduling 02:42:4B:77:F9:7A for processing ([0000fef5-0000-1000-8000-00805f9b34fb])
+23:03:50.247 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Found 02:42:4B:77:F9:7A for the first time
+23:03:50.249 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: Huafit GTR Mini, 02:42:4B:77:F9:7A
+23:03:50.250 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.251 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.251 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.251 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.253 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.253 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.254 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.254 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.254 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.254 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.255 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.255 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.255 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.255 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.257 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.258 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.259 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.259 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.260 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.260 [GBScanEventProcessor_6] WARN  n.f.g.i.GBDeviceCandidate - no cached services available for Huafit GTR Mini: 02:42:4B:77:F9:7A
+23:03:50.260 [GBScanEventProcessor_6] INFO  n.f.g.a.d.GBScanEventProcessor - Device 02:42:4B:77:F9:7A (Huafit GTR Mini) is supported as 'HUAFIT_GTR_MINI' without scanning services
+23:03:50.261 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 1
+23:03:50.261 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Processing 1 events for 02:42:4B:77:F9:7A
+23:03:50.263 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - found device: Huafit GTR Mini, 02:42:4B:77:F9:7A
+23:03:50.264 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor -   supports uuid: 0000fef5-0000-1000-8000-00805f9b34fb
+23:03:50.269 [GBScanEventProcessor_6] INFO  n.f.g.a.d.GBScanEventProcessor - Device 02:42:4B:77:F9:7A (Huafit GTR Mini) is supported as 'HUAFIT_GTR_MINI' without scanning services
+23:03:50.269 [GBScanEventProcessor_6] DEBUG n.f.g.a.d.GBScanEventProcessor - Polling found devices queue, current size = 0
+23:03:50.996 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:51.002 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:51.009 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:51.014 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Using device candidate Huafit GTR Mini: 02:42:4B:77:F9:2F with coordinator class nodomain.freeyourgadget.gadgetbridge.devices.keepfit.HuafitGtrMiniCoordinator
+23:03:51.015 [GBScanEventProcessor_6] WARN  n.f.g.a.d.GBScanEventProcessor - Processing thread interrupted
+23:03:51.159 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:54.330 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:54.331 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:54.332 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:54.347 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:03:54.816 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:03:54.817 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:03:54.818 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:03:54.829 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:04:04.104 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:04:04.112 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:04:04.115 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:04:04.148 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:04:04.453 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:04:04.458 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:04:04.461 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:04:04.468 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopping discovery
+23:04:04.471 [main] INFO  n.f.g.a.d.DiscoveryActivityV2 - Stopped BT discovery
+23:04:04.474 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Stopped BLE discovery
+23:04:04.498 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:04:04.498 [main] DEBUG n.f.g.a.d.DiscoveryActivityV2 - Refreshing device list
+23:04:08.582 [main] WARN  n.f.g.a.AbstractPreferenceFragment - Unknown preference class class com.bytehamster.lib.preferencesearch.SearchPreference for searchPreference, ignoring
+23:04:21.405 [main] DEBUG n.f.g.a.d.MainDebugFragment - Flushing logs before sharing
