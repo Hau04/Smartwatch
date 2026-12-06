@@ -1,0 +1,84 @@
+name: Build Smartwatch APK
+
+# Builds the Kotlin+Compose Smartwatch app. MANUAL ONLY — no push/PR triggers.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (empty = smartwatch-<run number>)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-smartwatch
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER=sdkmanager
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Unit tests
+        run: gradle :app:testDebugUnitTest --stacktrace
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Collect APK + checksum
+        run: |
+          mkdir -p dist
+          apk="$(ls app/build/outputs/apk/debug/*.apk | head -n1)"
+          [ -n "$apk" ] || { echo "ERROR: no APK"; exit 1; }
+          out="dist/Smartwatch-${GITHUB_RUN_NUMBER}.apk"
+          cp "$apk" "$out"
+          sha256sum "$out" | tee "${out}.sha256"
+          ls -lh dist
+
+      - name: Resolve release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=smartwatch-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          files: |
+            dist/*.apk
+            dist/*.sha256
+          fail_on_unmatched_files: true
+          body: |
+            Manually triggered build of the Smartwatch app (Kotlin + Compose).
+            - WhatsApp: stickers → readable text; VoIP calls → watch accept/decline (0x43)
+            - Verify with the attached `.sha256`.

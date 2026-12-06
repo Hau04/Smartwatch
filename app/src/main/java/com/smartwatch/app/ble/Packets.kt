@@ -1,0 +1,290 @@
+package com.smartwatch.app.ble
+
+/**
+ * KeepFit / GTR Mini wire protocol — 20-byte packets on
+ * service 000056ff-…, write 33f3, notify 33f4.
+ * Formats reverse-engineered from JYouPro 3.40.1 (see docs/).
+ */
+object Packets {
+    const val SERVICE = "000056ff-0000-1000-8000-00805f9b34fb"
+    const val TX = "000033f3-0000-1000-8000-00805f9b34fb"
+    const val RX = "000033f4-0000-1000-8000-00805f9b34fb"
+
+    /** Default app id used by JYouPro-style handshake. */
+    const val DEFAULT_APP_ID = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+
+    fun pkt(op: Int, vararg payload: Int): ByteArray {
+        val b = ByteArray(20)
+        b[0] = op.toByte()
+        for (i in payload.indices) {
+            b[1 + i] = (payload[i] and 0xFF).toByte()
+        }
+        return b
+    }
+
+    fun u32le(v: Int): ByteArray = byteArrayOf(
+        (v and 0xFF).toByte(),
+        ((v shr 8) and 0xFF).toByte(),
+        ((v shr 16) and 0xFF).toByte(),
+        ((v shr 24) and 0xFF).toByte(),
+    )
+
+    // ---- opcodes ----
+    const val OP_TIME = 0x01
+    const val OP_PROFILE = 0x02
+    const val OP_FIND_PHONE = 0x04
+    const val OP_ANTILOST = 0x05
+    const val OP_CAMERA = 0x07
+    const val OP_IDLE = 0x08
+    const val OP_SLEEP = 0x09
+    const val OP_BATTERY = 0x0B
+    const val OP_DEVICE_INFO = 0x0C
+    const val OP_ALARM = 0x0D
+    const val OP_ACTIVITY = 0x10
+    const val OP_NOTIFY = 0x12
+    const val OP_HR_LIVE_ON = 0x14
+    const val OP_HR_LIVE_OFF = 0x15
+    const val OP_HR_HISTORY = 0x16
+    const val OP_AUTO_HR = 0x19
+    const val OP_GOAL = 0x1A
+    const val OP_RAISE_WAKE = 0x1B
+    const val OP_ALARM_CONTENT = 0x1C
+    const val OP_HOUR_FMT = 0x1D
+    const val OP_LANG = 0x21
+    const val OP_WEATHER = 0x22
+    const val OP_BP = 0x23
+    const val OP_SPORT = 0x25
+    const val OP_HR_ZONE = 0x26
+    const val OP_REMINDER = 0x31
+    const val OP_WALLPAPER = 0x36
+    const val OP_SPO2 = 0x3E
+    const val OP_FEATURE_BITS = 0x20
+    const val OP_PING = 0x3A
+    const val OP_CALL_STATE = 0x43
+    const val OP_APP_ID = 0x48
+    const val OP_VOLUME = 0x49
+    const val OP_SUB = 0x78
+
+    // notify type IDs (KeepFitConstants)
+    const val NOTIFY_PHONE = 0
+    const val NOTIFY_SMS = 1
+    const val NOTIFY_WECHAT = 2
+    const val NOTIFY_QQ = 3
+    const val NOTIFY_FACEBOOK = 4
+    const val NOTIFY_SKYPE = 5
+    const val NOTIFY_TWITTER = 6
+    const val NOTIFY_WHATSAPP = 7
+    const val NOTIFY_LINE = 8
+    const val NOTIFY_KAKAO = 9
+    const val NOTIFY_INSTAGRAM = 13
+    const val NOTIFY_TELEGRAM = 20
+    const val NOTIFY_GENERIC = 10
+
+    fun appId(id: String = DEFAULT_APP_ID): ByteArray =
+        pkt(OP_APP_ID, *id.encodeToByteArray().map { it.toInt() and 0xFF }.take(18).toIntArray())
+
+    fun ping(): ByteArray = pkt(OP_PING)
+
+    fun battery(): ByteArray = pkt(OP_BATTERY)
+
+    fun featureBits(): ByteArray = pkt(OP_FEATURE_BITS)
+
+    fun timeSync(epochUtc: Long, tzHours: Int): ByteArray {
+        val e = epochUtc.toInt()
+        return pkt(OP_TIME, *u32le(e), tzHours)
+    }
+
+    fun autoHr(enable: Boolean, intervalMin: Int = 60): ByteArray =
+        pkt(OP_AUTO_HR, 0, 0, 23, 59, if (enable) 1 else 0, intervalMin, 1)
+
+    fun hrLive(on: Boolean): ByteArray =
+        if (on) pkt(OP_HR_LIVE_ON, 0, 0, 0, 0, 1) else pkt(OP_HR_LIVE_OFF, 0, 0, 0, 0, 1)
+
+    fun hrZone(enable: Boolean, low: Int, high: Int): ByteArray =
+        pkt(OP_HR_ZONE, if (enable) 1 else 0, low, high)
+
+    fun stepGoal(steps: Int): ByteArray = pkt(OP_GOAL, *u32le(steps))
+
+    fun hourFormat(hour24: Boolean): ByteArray = pkt(OP_HOUR_FMT, if (hour24) 1 else 0)
+
+    fun antilost(on: Boolean): ByteArray = pkt(OP_ANTILOST, if (on) 1 else 0)
+
+    fun findPhone(seconds: Int): ByteArray = pkt(OP_FIND_PHONE, seconds.coerceIn(0, 10))
+
+    fun camera(on: Boolean): ByteArray = pkt(OP_CAMERA, if (on) 1 else 0)
+
+    fun raiseWake(
+        lift: Boolean = true,
+        vibrate: Boolean = true,
+        dnd: Boolean = false,
+        dndStartH: Int = 0, dndStartM: Int = 0,
+        dndEndH: Int = 0, dndEndM: Int = 0,
+        callNotMuted: Boolean = true,
+        shortVib: Boolean = false,
+        wearMode: Int = 0,
+        lightDegree: Int = 2, // 1→20%,2→40%,3→60%,4→80%,5→100%
+    ): ByteArray = pkt(
+        OP_RAISE_WAKE,
+        if (lift) 1 else 0,
+        if (vibrate) 1 else 0, 0, 0,
+        if (dnd) 1 else 0, dndStartH, dndStartM, dndEndH, dndEndM,
+        if (callNotMuted) 1 else 0,
+        if (shortVib) 1 else 0,
+        wearMode,
+        lightDegree,
+    )
+
+    fun bp(mode: Int): ByteArray = pkt(OP_BP, mode) // 0 off, 1 start, 2/3 mid, never 4 (reset)
+
+    fun spo2(on: Boolean): ByteArray = pkt(OP_SPO2, if (on) 1 else 0)
+
+    /**
+     * Call state → watch in-call UI.
+     * [state, p1, p2, p3] — state 0=idle/end, 1=incoming (empirically shows accept/decline).
+     */
+    fun callState(state: Int, a: Int = 0, b: Int = 0, c: Int = 0): ByteArray =
+        pkt(OP_CALL_STATE, state, a, b, c)
+
+    fun volume(curMusic: Int, maxMusic: Int, curCall: Int, maxCall: Int): ByteArray =
+        pkt(OP_VOLUME, curMusic, maxMusic, curCall, maxCall)
+
+    fun screenLightTime(value: Int): ByteArray = pkt(OP_SUB, 10, value)
+
+    fun touchMode(mode: Int): ByteArray = pkt(OP_SUB, 9, mode)
+
+    fun language(tag: String): ByteArray =
+        pkt(OP_LANG, *tag.encodeToByteArray().map { it.toInt() and 0xFF }.take(18).toIntArray())
+
+    fun sleepWindow(
+        noonStartH: Int, noonStartM: Int, noonEndH: Int, noonEndM: Int,
+        nightStartH: Int, nightStartM: Int, nightEndH: Int, nightEndM: Int,
+    ): ByteArray = pkt(
+        OP_SLEEP,
+        noonStartH, noonStartM, noonEndH, noonEndM,
+        nightStartH, nightStartM, nightEndH, nightEndM,
+    )
+
+    fun sedentary(snoozeSec: Int, startH: Int, startM: Int, endH: Int, endM: Int): ByteArray {
+        val s = u32le(snoozeSec)
+        return pkt(OP_IDLE, s[0].toInt(), s[1].toInt(), s[2].toInt(), s[3].toInt(), startH, startM, endH, endM)
+    }
+
+    fun reminder(
+        snoozeSec: Int,
+        startH: Int, startM: Int, endH: Int, endM: Int,
+        type: Int, // 1=drink 2=medicine
+    ): ByteArray {
+        val s = u32le(snoozeSec)
+        return pkt(
+            OP_REMINDER,
+            s[0].toInt(), s[1].toInt(), s[2].toInt(), s[3].toInt(),
+            startH, startM, endH, endM, type, type,
+        )
+    }
+
+    fun weather(
+        dayIndex: Int,
+        ts: Long,
+        dayCode: Int, eveCode: Int,
+        low: Int, high: Int,
+        aq: Int, pm25: Int, uv: Int, aqi: Int, cur: Int,
+    ): ByteArray {
+        val t = u32le(ts.toInt())
+        val p = u32le(pm25)
+        val q = u32le(aqi)
+        return pkt(
+            OP_WEATHER, dayIndex,
+            t[0].toInt(), t[1].toInt(), t[2].toInt(), t[3].toInt(),
+            dayCode, 0, eveCode, 0,
+            low, high, aq,
+            p[0].toInt(), p[1].toInt(),
+            uv,
+            q[0].toInt(), q[1].toInt(),
+            cur,
+        )
+    }
+
+    /**
+     * Multi-packet message notification (0x12).
+     * pack1: [12, total, 1, 0, type, id…]
+     * pack2: title (≤17 B @ offset 3)
+     * pack3+: content chunks of 17 B.
+     */
+    fun notifyPackets(nlId: String, type: Int, title: String, content: String): List<ByteArray> {
+        val idBytes = nlId.encodeToByteArray().take(15)
+        val titleBytes = title.encodeToByteArray().take(17)
+        val contentBytes = content.encodeToByteArray()
+        val len = contentBytes.size
+        val total = when {
+            len == 0 -> 3
+            len % 17 != 0 -> len / 17 + 3
+            else -> len / 17 + 2
+        }
+        val out = ArrayList<ByteArray>(total)
+        val p1 = ByteArray(20)
+        p1[0] = OP_NOTIFY.toByte()
+        p1[1] = total.toByte()
+        p1[2] = 1
+        p1[3] = 0
+        p1[4] = type.toByte()
+        idBytes.forEachIndexed { i, b -> p1[5 + i] = b }
+        out += p1
+
+        val p2 = ByteArray(20)
+        p2[0] = OP_NOTIFY.toByte()
+        p2[1] = total.toByte()
+        p2[2] = 2
+        titleBytes.forEachIndexed { i, b -> p2[3 + i] = b }
+        out += p2
+
+        if (len == 0) {
+            val p3 = ByteArray(20)
+            p3[0] = OP_NOTIFY.toByte()
+            p3[1] = total.toByte()
+            p3[2] = 3
+            out += p3
+        } else {
+            var off = 0
+            var packNo = 3
+            while (off < len && packNo <= total) {
+                val chunk = contentBytes.copyOfRange(off, minOf(off + 17, len))
+                val p = ByteArray(20)
+                p[0] = OP_NOTIFY.toByte()
+                p[1] = total.toByte()
+                p[2] = packNo.toByte()
+                chunk.forEachIndexed { i, b -> p[3 + i] = b }
+                out += p
+                off += 17
+                packNo++
+            }
+        }
+        return out
+    }
+
+    fun alarm(
+        id: Int,
+        hour: Int, minute: Int,
+        single: Boolean = true,
+        days: BooleanArray = BooleanArray(7), // Sun..Sat
+        enable: Boolean = true,
+        label: String = "",
+    ): List<ByteArray> {
+        val main = pkt(
+            OP_ALARM,
+            id,
+            if (enable) 1 else 0,
+            hour, minute,
+            if (days[0]) 1 else 0, if (days[1]) 1 else 0, if (days[2]) 1 else 0,
+            if (days[3]) 1 else 0, if (days[4]) 1 else 0, if (days[5]) 1 else 0,
+            if (days[6]) 1 else 0,
+            if (single) 1 else 0,
+        )
+        if (label.isEmpty()) return listOf(main)
+        val text = label.encodeToByteArray().take(18)
+        val c = ByteArray(20)
+        c[0] = OP_ALARM_CONTENT.toByte()
+        c[1] = ((1 shl 7) or id).toByte() // end flag + id, chunk 0
+        text.forEachIndexed { i, b -> c[2 + i] = b }
+        return listOf(main, c)
+    }
+}
