@@ -112,15 +112,21 @@ fun RootNav(app: SmartwatchApp) {
     val dark = isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
-        val activity = view.context as? Activity ?: return@SideEffect
-        @Suppress("DEPRECATION")
-        activity.window.statusBarColor = AndroidColor.parseColor(if (dark) "#05060A" else "#F4F2ED")
-        @Suppress("DEPRECATION")
-        activity.window.navigationBarColor = AndroidColor.parseColor(if (dark) "#0A0A10" else "#FFFFFF")
-        val w = activity.window
-        w.decorView.systemUiVisibility =
-            (if (dark) 0 else android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) or
-                (if (dark) 0 else android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+        try {
+            val activity = view.context as? Activity ?: return@SideEffect
+            @Suppress("DEPRECATION")
+            activity.window.statusBarColor = AndroidColor.parseColor(if (dark) "#05060A" else "#F4F2ED")
+            @Suppress("DEPRECATION")
+            activity.window.navigationBarColor = AndroidColor.parseColor(if (dark) "#0A0A10" else "#FFFFFF")
+            if (!dark) {
+                @Suppress("DEPRECATION")
+                activity.window.decorView.systemUiVisibility =
+                    android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                        android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            }
+        } catch (_: Throwable) {
+            // never crash the UI over status-bar cosmetics
+        }
     }
 
     Column(Modifier.fillMaxSize().background(if (dark) DarkBg0 else Bg0)) {
@@ -296,7 +302,7 @@ private fun HomeScreen(app: SmartwatchApp, onOpenTab: (Int) -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                painter = painterResource(R.mipmap.ic_launcher_round),
+                                painter = painterResource(R.drawable.watch_thumb),
                                 contentDescription = "Watch",
                                 modifier = Modifier.size(84.dp),
                                 tint = Color.Unspecified,
