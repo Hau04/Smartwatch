@@ -1,6 +1,16 @@
 package com.smartwatch.app.ui.screens
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -131,8 +141,71 @@ private fun Stat(label: String, value: String) {
 
 @Composable
 private fun ActChip(label: String, onClick: () -> Unit) {
-    androidx.compose.material3.TextButton(onClick = onClick) {
-        Text(label, color = com.smartwatch.app.ui.theme.AccentCyan)
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+        ),
+        label = "chipScale",
+    )
+    val elevation by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (pressed) 1.dp else 5.dp,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+        ),
+        label = "chipElev",
+    )
+    val bg = if (pressed) {
+        com.smartwatch.app.ui.theme.AccentCyan.copy(alpha = 0.35f)
+    } else {
+        com.smartwatch.app.ui.theme.AccentCyan.copy(alpha = 0.16f)
+    }
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                // subtle 3D “lift” while idle, flatten on press
+                shadowElevation = if (pressed) 2f else 10f
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
+            }
+            .shadow(
+                elevation = elevation,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                ambientColor = androidx.compose.ui.graphics.Color.Black,
+                spotColor = androidx.compose.ui.graphics.Color.Black,
+            )
+            .background(
+                color = bg,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            )
+            .border(
+                width = 1.dp,
+                color = if (pressed) {
+                    com.smartwatch.app.ui.theme.AccentCyan.copy(alpha = 0.7f)
+                } else {
+                    com.smartwatch.app.ui.theme.AccentCyan.copy(alpha = 0.35f)
+                },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+    ) {
+        Text(
+            label,
+            color = com.smartwatch.app.ui.theme.AccentCyan,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 

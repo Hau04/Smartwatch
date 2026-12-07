@@ -79,6 +79,9 @@ jobs:
             dist/*.sha256
           fail_on_unmatched_files: true
           body: |
-            Manually triggered build of the Smartwatch app (Kotlin + Compose).
+            Smartwatch **v1.1.0** (Kotlin + Compose).
+            - Remote shutter: watch opens **system camera** (action 65); watch button injects volume shutter via Accessibility
+            - Interactive button press animations (scale + elevation spring)
+            - App icon = your GTR Mini watch photo
             - WhatsApp: stickers → readable text; VoIP calls → watch accept/decline (0x43)
             - Verify with the attached `.sha256`.
