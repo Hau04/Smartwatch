@@ -167,7 +167,7 @@ private fun HomeScreen(app: SmartwatchApp, onOpenTab: (Int) -> Unit) {
     val cardBg = if (dark) DarkBg1 else Color.White
     val txt = if (dark) DarkTextPrimary else TextPrimary
     val mut = if (dark) DarkTextMuted else TextMuted
-    val well = if (dark) DarkSurface2 else well
+    val well = if (dark) DarkSurface2 else Surface2
     val gradA = if (dark) DarkGradientYellow else GradientYellow
     val gradB = if (dark) DarkGradientBlue else GradientBlue
     val actBg = if (dark) Color(0xFF1E1E26) else Color(0xFF16161A)
