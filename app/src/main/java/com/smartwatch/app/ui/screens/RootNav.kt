@@ -4,7 +4,13 @@ import android.app.Activity
 import android.graphics.Color as AndroidColor
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -13,6 +19,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,6 +99,8 @@ import com.smartwatch.app.ui.theme.DarkBg1
 import com.smartwatch.app.ui.theme.DarkBg2
 import com.smartwatch.app.ui.theme.DarkTextMuted
 import com.smartwatch.app.ui.theme.DarkTextPrimary
+import com.smartwatch.app.ui.theme.Surface2
+import com.smartwatch.app.ui.theme.DarkSurface2
 import com.smartwatch.app.ui.theme.TextMuted
 import com.smartwatch.app.ui.theme.TextPrimary
 import kotlinx.coroutines.delay
@@ -356,7 +366,7 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun ListCard(children: @Composable Column.() -> Unit) {
+private fun ListCard(children: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = cardColor()),
@@ -416,8 +426,7 @@ private fun StatChip(label: String, value: String) {
 }
 
 @Composable
-private fun HomeAct(label: String, onClick: () -> Unit) {
-    val context = LocalContext.current
+private fun androidx.compose.foundation.layout.RowScope.HomeAct(label: String, onClick: () -> Unit) {
     Box(
         Modifier
             .weight(1f)
@@ -543,9 +552,9 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                             }
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                StatChip("Battery", if (batt > 0) "$batt%" else "—")
+                                StatChip("Battery", batt?.let { "$it%" } ?: "—")
                                 StatChip("HR", hr?.toString() ?: "—")
-                                StatChip("Feats", if (mask > 0) "0x${mask.toString(16)}" else "—")
+                                StatChip("Feats", mask?.let { "0x${it.toString(16)}" } ?: "—")
                             }
                         }
                     }
@@ -758,7 +767,7 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(8.dp).border(1.5.dp, AccentGreen, CircleShape))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (batt > 0) "$batt%" else "—", fontSize = 12.5.sp, color = AccentGreen, fontWeight = FontWeight.SemiBold)
+                        Text(batt?.let { "$it%" } ?: "—", fontSize = 12.5.sp, color = AccentGreen, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Box(
@@ -1220,7 +1229,7 @@ private fun HealthScreen(app: SmartwatchApp) {
 }
 
 @Composable
-private fun StageCard(title: String, children: @Composable Column.() -> Unit) {
+private fun StageCard(title: String, children: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = cardColor()),
@@ -1229,7 +1238,7 @@ private fun StageCard(title: String, children: @Composable Column.() -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold, color = txtColor(), fontSize = 15.sp)
             Spacer(Modifier.height(10.dp))
-            children()
+            this.children()
         }
     }
 }
