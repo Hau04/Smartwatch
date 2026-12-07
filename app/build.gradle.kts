@@ -12,8 +12,8 @@ android {
         applicationId = "com.smartwatch.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.1.5"
+        versionCode = 17
+        versionName = "1.1.6"
     }
 
     buildTypes {
@@ -50,4 +50,3 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.3.0")
     testImplementation("junit:junit:4.13.2")
 }
-

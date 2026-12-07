@@ -112,8 +112,41 @@ object Packets {
     fun autoHr(enable: Boolean, intervalMin: Int = 1): ByteArray =
         pkt(OP_AUTO_HR, 0, 0, 23, 59, if (enable) 1 else 0, intervalMin.coerceIn(1, 254), 1)
 
-    fun hrLive(on: Boolean): ByteArray =
-        if (on) pkt(OP_HR_LIVE_ON, 0, 0, 0, 0, 1) else pkt(OP_HR_LIVE_OFF, 0, 0, 0, 0, 1)
+    /**
+     * Live HR measure (JYouPro setHeartRateMode2):
+     * start `[0x14, ts u32le, mode]` · stop `[0x15, 0,0,0,0, mode]`.
+     * mode byte = 1 (same as official default).
+     */
+    fun hrLive(on: Boolean, epochSec: Long = System.currentTimeMillis() / 1000): ByteArray =
+        if (on) {
+            val ts = u32leInts(epochSec.toInt())
+            pkt(OP_HR_LIVE_ON, ts[0], ts[1], ts[2], ts[3], 1)
+        } else {
+            pkt(OP_HR_LIVE_OFF, 0, 0, 0, 0, 1)
+        }
+
+    /** getCurSportData → current steps/distance/calories push (JYouPro opcode 0x03). */
+    const val OP_CUR_SPORT = 0x03
+    fun curSport(): ByteArray = pkt(OP_CUR_SPORT)
+
+    /**
+     * getDataByDay (JYouPro):
+     * type 1 activity → 0x10 · type 2 HR hist → 0x16 · type 12 steps-day → 0x39.
+     * payload byte1 = day offset (0 = today).
+     */
+    fun requestDay(kind: String, dayOffset: Int = 0): ByteArray = when (kind) {
+        "activity", "sleep" -> pkt(OP_ACTIVITY, dayOffset)
+        "hr" -> pkt(OP_HR_HISTORY, dayOffset)
+        "steps" -> pkt(OP_STEPS_DAY, dayOffset)
+        else -> pkt(OP_ACTIVITY, dayOffset)
+    }
+
+    const val OP_STEPS_DAY = 0x39
+
+    /** Wallpaper / dial OTA state (JYouPro setDeviceWallpaperState / setDeviceDialState). */
+    fun wallpaperState(state: Int): ByteArray = pkt(OP_WALLPAPER, state)
+    fun dialState(state: Int): ByteArray = pkt(OP_DIAL, state)
+    const val OP_DIAL = 0x35
 
     fun hrZone(enable: Boolean, low: Int, high: Int): ByteArray =
         pkt(OP_HR_ZONE, if (enable) 1 else 0, low, high)
@@ -146,7 +179,8 @@ object Packets {
         if (callNotMuted) 1 else 0,
         if (shortVib) 1 else 0,
         wearMode,
-        lightDegree,
+        // setDeviceInfo2 maps level → percent at byte 13 (not raw 1–5)
+        when (lightDegree) { 1 -> 20; 2 -> 40; 3 -> 60; 5 -> 100; else -> 80 },
     )
 
     fun bp(mode: Int): ByteArray = pkt(OP_BP, mode) // 0 off, 1 start, 2/3 mid, never 4 (reset)
@@ -163,7 +197,12 @@ object Packets {
     fun volume(curMusic: Int, maxMusic: Int, curCall: Int, maxCall: Int): ByteArray =
         pkt(OP_VOLUME, curMusic, maxMusic, curCall, maxCall)
 
-    fun screenLightTime(value: Int): ByteArray = pkt(OP_SUB, 10, value)
+    /**
+     * SetScreenLightTime — 0x78 sub 10, byte2 = seconds (5/10/15/30 accepted by GTR Mini).
+     * JYouPro stores seconds-ish; we send the second count directly.
+     */
+    fun screenLightTime(seconds: Int): ByteArray =
+        pkt(OP_SUB, 10, seconds.coerceIn(1, 60))
 
     fun touchMode(mode: Int): ByteArray = pkt(OP_SUB, 9, mode)
 
@@ -193,7 +232,7 @@ object Packets {
         return pkt(
             OP_REMINDER,
             s[0].toInt(), s[1].toInt(), s[2].toInt(), s[3].toInt(),
-            startH, startM, endH, endM, type, type,
+            startH, startM, endH, endM, type, 0,
         )
     }
 
@@ -276,6 +315,10 @@ object Packets {
         return out
     }
 
+    /** Alias used by Device UI. */
+    fun alarmPackets(id: Int, enable: Boolean, hour: Int, minute: Int, label: String = ""): List<ByteArray> =
+        alarm(id, hour, minute, single = true, enable = enable, label = label)
+
     fun alarm(
         id: Int,
         hour: Int, minute: Int,
@@ -295,11 +338,28 @@ object Packets {
             if (single) 1 else 0,
         )
         if (label.isEmpty()) return listOf(main)
-        val text = label.encodeToByteArray().take(18)
-        val c = ByteArray(20)
-        c[0] = OP_ALARM_CONTENT.toByte()
-        c[1] = ((1 shl 7) or id).toByte() // end flag + id, chunk 0
-        text.forEachIndexed { i, b -> c[2 + i] = b }
-        return listOf(main, c)
+        // JYouPro setNormalAlarm0: [0x1C, (end<<7)|(chunk<<4)|id, text…] up to 3 chunks of 18 B
+        val bytes = label.encodeToByteArray().take(54)
+        val out = mutableListOf(main)
+        if (bytes.isEmpty()) {
+            val c = ByteArray(20)
+            c[0] = OP_ALARM_CONTENT.toByte()
+            c[1] = ((1 shl 7) or id).toByte() // end + chunk 0 + id
+            out += c
+            return out
+        }
+        val nPiece = (bytes.size + 17) / 18
+        var off = 0
+        for (chunk in 0 until nPiece) {
+            val end = if (chunk == nPiece - 1) 1 else 0
+            val take = minOf(18, bytes.size - off)
+            val c = ByteArray(20)
+            c[0] = OP_ALARM_CONTENT.toByte()
+            c[1] = ((end shl 7) or (chunk shl 4) or id).toByte()
+            for (i in 0 until take) c[2 + i] = bytes[off + i]
+            out += c
+            off += take
+        }
+        return out
     }
 }

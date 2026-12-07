@@ -66,6 +66,33 @@ class KeepFitClient(private val context: Context) {
     private val _featureMask = MutableStateFlow<Long?>(null)
     val featureMask: StateFlow<Long?> = _featureMask.asStateFlow()
 
+    // ── Watch-sourced health (JYouPro 0x03 / 0x10 / 0x16 / 0x23 / 0x3E) ──
+    private val _stepsToday = MutableStateFlow<Int?>(null)
+    val stepsToday: StateFlow<Int?> = _stepsToday.asStateFlow()
+    private val _distanceM = MutableStateFlow<Float?>(null)
+    val distanceM: StateFlow<Float?> = _distanceM.asStateFlow()
+    private val _kcalToday = MutableStateFlow<Int?>(null)
+    val kcalToday: StateFlow<Int?> = _kcalToday.asStateFlow()
+    /** Last 7 days of steps (index 0 = today) from 0x39 day pulls + live 0x03. */
+    private val _stepsWeek = MutableStateFlow<List<Int>>(emptyList())
+    val stepsWeek: StateFlow<List<Int>> = _stepsWeek.asStateFlow()
+    /** HR samples for today (bpm) from 0x16 history. */
+    private val _hrHistory = MutableStateFlow<List<Pair<Long, Int>>>(emptyList())
+    val hrHistory: StateFlow<List<Pair<Long, Int>>> = _hrHistory.asStateFlow()
+    /** Sleep stage minutes for last night: deep/light/awake from 0x10 type-2 stream. */
+    private val _sleepDeep = MutableStateFlow(0)
+    val sleepDeep: StateFlow<Int> = _sleepDeep.asStateFlow()
+    private val _sleepLight = MutableStateFlow(0)
+    val sleepLight: StateFlow<Int> = _sleepLight.asStateFlow()
+    private val _sleepAwake = MutableStateFlow(0)
+    val sleepAwake: StateFlow<Int> = _sleepAwake.asStateFlow()
+    private val _spo2Avg = MutableStateFlow<Int?>(null)
+    val spo2Avg: StateFlow<Int?> = _spo2Avg.asStateFlow()
+    private val _spo2Measuring = MutableStateFlow(false)
+    val spo2Measuring: StateFlow<Boolean> = _spo2Measuring.asStateFlow()
+    private val _hrMeasuring = MutableStateFlow(false)
+    val hrMeasuring: StateFlow<Boolean> = _hrMeasuring.asStateFlow()
+
     /** Watch → phone device-actions (opcode 0x06, byte1 = action int). */
     private val _deviceActions = MutableSharedFlow<Int>(extraBufferCapacity = 16)
     val deviceActions: SharedFlow<Int> = _deviceActions.asSharedFlow()
@@ -252,6 +279,12 @@ class KeepFitClient(private val context: Context) {
                 startKeepalive()
                 send(Packets.battery())
                 send(Packets.featureBits())
+                // Pull watch-side records (JYouPro getDataByDay / getCurSportData)
+                send(Packets.curSport())
+                send(Packets.requestDay("steps", 0))
+                send(Packets.requestDay("hr", 0))
+                send(Packets.requestDay("activity", 0))
+                send(Packets.requestDay("activity", 1))
             }
         }
 
@@ -308,8 +341,103 @@ class KeepFitClient(private val context: Context) {
             p[0] == Packets.OP_HR_LIVE_ON.toByte() && p.size >= 6 -> {
                 // LE-u32 ts @1..4, bpm @5
                 val bpm = p[5].toInt() and 0xFF
-                if (bpm in 30..220) _hrBpm.value = bpm
+                if (bpm in 30..220) {
+                    _hrBpm.value = bpm
+                    _hrMeasuring.value = true
+                    val ts = leU32(p, 1)
+                    _hrHistory.value = (_hrHistory.value + (ts to bpm)).takeLast(500)
+                }
             }
+            p[0] == Packets.OP_HR_LIVE_OFF.toByte() -> {
+                _hrMeasuring.value = false
+            }
+            // getCurSportData response: ts u32le @1, steps u32le @5, distance cm u32le @9, kcal u16 @13 (layout from onGetCurSportData)
+            p[0] == Packets.OP_CUR_SPORT.toByte() && p.size >= 9 -> {
+                val steps = leU32(p, 5)
+                if (steps in 0..500_000) _stepsToday.value = steps
+                if (p.size >= 13) {
+                    val distCm = leU32(p, 9)
+                    if (distCm in 0..100_000_000) _distanceM.value = distCm / 100f
+                }
+                if (p.size >= 15) {
+                    val kcal = (p[13].toInt() and 0xFF) or ((p[14].toInt() and 0xFF) shl 8)
+                    if (kcal in 0..20_000) _kcalToday.value = kcal
+                }
+                val wk = _stepsWeek.value.toMutableList()
+                if (wk.isEmpty()) _stepsWeek.value = listOf(steps, 0, 0, 0, 0, 0, 0)
+                else { wk[0] = steps; _stepsWeek.value = wk }
+            }
+            // getDataByDay steps (0x39): dayOffset @1, steps u32le @2 (best-effort; firmware variants)
+            p[0] == Packets.OP_STEPS_DAY.toByte() && p.size >= 6 -> {
+                val day = p[1].toInt() and 0xFF
+                val steps = leU32(p, 2)
+                if (day <= 6 && steps in 0..500_000) {
+                    val wk = if (_stepsWeek.value.size == 7) _stepsWeek.value.toMutableList() else MutableList(7) { 0 }
+                    wk[day] = steps
+                    _stepsWeek.value = wk
+                }
+            }
+            // HR history 0x16: dayOffset @1 then samples (bpm stream; capture bpm wherever 30..220)
+            p[0] == Packets.OP_HR_HISTORY.toByte() && p.size > 6 -> {
+                val day = p[1].toInt() and 0xFF
+                val samples = ArrayList<Pair<Long, Int>>()
+                var i = 2
+                val base = System.currentTimeMillis() / 1000 - day * 86400L
+                while (i + 1 < p.size) {
+                    val bpm = p[i].toInt() and 0xFF
+                    if (bpm in 30..220) samples += (base - (i * 60L)) to bpm
+                    i++
+                }
+                if (samples.isNotEmpty()) {
+                    _hrHistory.value = (_hrHistory.value + samples).sortedBy { it.first }.takeLast(1000)
+                }
+            }
+            // Activity/sleep day 0x10: parse minute rows if present (type=2 sleep via step field)
+            p[0] == Packets.OP_ACTIVITY.toByte() && p.size > 10 -> {
+                parseActivityDay(p)
+            }
+            // SpO2 history 0x23/0x24 or live 0x3E push
+            (p[0] == 0x23.toByte() || p[0] == 0x24.toByte()) && p.size >= 6 -> {
+                val v = p[5].toInt() and 0xFF
+                if (v in 70..100) _spo2Avg.value = v
+            }
+            p[0] == Packets.OP_SPO2.toByte() && p.size >= 2 -> {
+                // echo/state: byte1 = enable
+                _spo2Measuring.value = (p[1].toInt() and 0xFF) == 1
+                if (p.size >= 6) {
+                    val v = p[5].toInt() and 0xFF
+                    if (v in 70..100) _spo2Avg.value = v
+                }
+            }
+        }
+    }
+
+    private fun leU32(p: ByteArray, off: Int): Int {
+        if (off + 3 >= p.size) return 0
+        return (p[off].toInt() and 0xFF) or
+            ((p[off + 1].toInt() and 0xFF) shl 8) or
+            ((p[off + 2].toInt() and 0xFF) shl 16) or
+            ((p[off + 3].toInt() and 0xFF) shl 24)
+    }
+
+    /**
+     * Best-effort sleep/activity day parse.
+     * JYouPro SportHistoryItem rows: ts, type, step(stage), …
+     * If layout is ts u32le @1 + type @5 + stage @6, count stages for type==2.
+     */
+    private fun parseActivityDay(p: ByteArray) {
+        try {
+            if (p.size < 8) return
+            val type = p[5].toInt() and 0xFF
+            if (type == 2 || type == 0x02) {
+                val stage = p[6].toInt() and 0xFF // 0 wake, 1 light, ≥80 deep (RE §2)
+                when {
+                    stage >= 80 -> _sleepDeep.value = _sleepDeep.value + 1
+                    stage >= 1 -> _sleepLight.value = _sleepLight.value + 1
+                    else -> _sleepAwake.value = _sleepAwake.value + 1
+                }
+            }
+        } catch (_: Throwable) {
         }
     }
 

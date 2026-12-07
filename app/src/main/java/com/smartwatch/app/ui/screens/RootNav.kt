@@ -232,7 +232,7 @@ fun RootNav(app: SmartwatchApp) {
                                 runAvg = "—"; runMax = "—"; runMin = "—"
                                 route = "run"
                             },
-                            onOpenRec = { route = "exdetail" },
+                            onOpenRec = { route = "exdetail" }, // demo records labeled in list
                         )
                         "device" -> DeviceScreen(app, onGo = { route = it })
                         "raise" -> RaiseScreen(onBack = { route = "device" })
@@ -524,6 +524,18 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                         fontSize = 12.5.sp, color = mutColor(), textAlign = TextAlign.Center, lineHeight = 17.sp,
                     )
                     Spacer(Modifier.height(14.dp))
+                    val thumb = runCatching {
+                        androidx.compose.ui.res.painterResource(com.smartwatch.app.R.drawable.watch_thumb)
+                    }.getOrNull()
+                    if (thumb != null) {
+                        androidx.compose.foundation.Image(
+                            painter = thumb,
+                            contentDescription = "watch",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().height(120.dp),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     ActChip("◉ Scan for watch") { onGo("add") }
                 }
             } else {
@@ -699,7 +711,12 @@ private fun SportScreen(onOpenSport: (SportMode) -> Unit, onOpenRec: () -> Unit)
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("🗂 ", fontSize = 14.sp)
-                    Text("Recent Records", fontWeight = FontWeight.SemiBold, color = txtColor())
+                    Text(
+                        "Recent Records · Demo",
+                        fontWeight = FontWeight.SemiBold,
+                        color = txtColor(),
+                        fontSize = 15.sp,
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 defaultRecs().forEach { r ->
@@ -758,7 +775,21 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
                 Box(
                     Modifier.size(56.dp).background(card2Color(), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center,
-                ) { Text("⌚", fontSize = 28.sp) }
+                ) {
+                    val thumb = runCatching {
+                        androidx.compose.ui.res.painterResource(com.smartwatch.app.R.drawable.watch_thumb)
+                    }.getOrNull()
+                    if (thumb != null) {
+                        androidx.compose.foundation.Image(
+                            painter = thumb,
+                            contentDescription = "watch",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.size(56.dp),
+                        )
+                    } else {
+                        Text("⌚", fontSize = 28.sp)
+                    }
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(name ?: "Aolon GTR Mini", fontWeight = FontWeight.Bold, color = txtColor())
@@ -789,7 +820,7 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
         SectionTitle("Display & Wake")
         ListCard {
             RowItem("✋", Color(0xFF22D3EE), "Raise to wake", onClick = { onGo("raise") })
-            RowItem("🔆", AccentBlue, "Screen light time")
+            RowItem("🔆", AccentBlue, "Screen light time", onClick = { onGo("raise") })
             RowItem("👆", AccentViolet, "Touch sensitivity")
             RowItem("🕐", AccentAmber, "12 / 24-hour format", end = {
                 AppSwitch(format24) { format24 = it }
@@ -798,16 +829,51 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
 
         SectionTitle("Watch Face")
         ListCard {
-            RowItem("🏪", AccentViolet, "Dial Market")
-            RowItem("🖼", Color(0xFFFF2D55), "Custom Wallpaper")
+            RowItem("🏪", AccentViolet, "Dial Market", onClick = {
+                app.keepFit.sendAsync(Packets.wallpaperState(1))
+                app.keepFit.sendAsync(Packets.dialState(1))
+                Toast.makeText(context, "Dial Market → watch OTA state", Toast.LENGTH_SHORT).show()
+            })
+            RowItem("🖼", Color(0xFFFF2D55), "Custom Wallpaper", onClick = {
+                app.keepFit.sendAsync(Packets.wallpaperState(1))
+                Toast.makeText(context, "Wallpaper OTA start → watch", Toast.LENGTH_SHORT).show()
+            })
         }
 
         SectionTitle("Reminders & Alerts")
         ListCard {
-            RowItem("⏰", AccentOrange, "Alarms")
-            RowItem("🪑", AccentBlue, "Sedentary reminder")
-            RowItem("💧", Color(0xFF22D3EE), "Drink-water & medicine")
-            RowItem("🌙", AccentViolet, "Do Not Disturb")
+            RowItem("⏰", AccentOrange, "Alarms", onClick = {
+                // setNormalAlarm 0x0D + content 0x1C
+                Packets.alarm(1, 7, 30, single = true, enable = true, label = "Morning").forEach {
+                    app.keepFit.sendAsync(it)
+                }
+                Packets.alarm(2, 22, 0, single = true, enable = true, label = "Sleep").forEach {
+                    app.keepFit.sendAsync(it)
+                }
+                Toast.makeText(context, "Alarms 07:30 & 22:00 → watch", Toast.LENGTH_SHORT).show()
+            })
+            RowItem("🪑", AccentBlue, "Sedentary reminder", onClick = {
+                // setIdleTime 0x08: period 60 min, 9:00–18:00
+                val period = Packets.u32leInts(60)
+                app.keepFit.sendAsync(
+                    Packets.pkt(Packets.OP_IDLE, period[0], period[1], period[2], period[3], 9, 0, 18, 0),
+                )
+                Toast.makeText(context, "Sedentary every 60 min → watch", Toast.LENGTH_SHORT).show()
+            })
+            RowItem("💧", Color(0xFF22D3EE), "Drink-water & medicine", onClick = {
+                app.keepFit.sendAsync(Packets.reminder(60 * 60, 9, 0, 21, 0, type = 1))
+                Toast.makeText(context, "Drink water hourly → watch", Toast.LENGTH_SHORT).show()
+            })
+            RowItem("🌙", AccentViolet, "Do Not Disturb", onClick = {
+                app.keepFit.sendAsync(
+                    Packets.raiseWake(
+                        lift = true, vibrate = true, dnd = true,
+                        dndStartH = 23, dndStartM = 0, dndEndH = 7, dndEndM = 0,
+                        callNotMuted = false, shortVib = true, wearMode = 2, lightDegree = 3,
+                    ),
+                )
+                Toast.makeText(context, "DND 23:00–07:00 → watch", Toast.LENGTH_SHORT).show()
+            })
             RowItem("🔔", Color(0xFFFF2D55), "App notifications", onClick = { onGo("notify") })
         }
 
@@ -867,15 +933,21 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
 
 @Composable
 private fun RaiseScreen(onBack: () -> Unit) {
+    val appCtx = LocalContext.current.applicationContext as SmartwatchApp
     var lift by remember { mutableStateOf(true) }
     var sens by remember { mutableIntStateOf(4) }
-    var light by remember { mutableIntStateOf(0) }
+    var light by remember { mutableIntStateOf(1) } // 10s default
     val lights = listOf("5s", "10s", "15s", "30s")
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         AppHeader("Raise to wake", onBack = onBack)
         ListCard {
-            RowItem("✋", Color(0xFF22D3EE), "Lift wrist to wake screen", end = { AppSwitch(lift) { lift = it } })
+            RowItem("✋", Color(0xFF22D3EE), "Lift wrist to wake screen", end = {
+                AppSwitch(lift) { v ->
+                    lift = v
+                    appCtx.keepFit.sendAsync(Packets.raiseWake(lift = v, vibrate = true))
+                }
+            })
         }
         SectionTitle("Sensitivity")
         ListCard {
@@ -899,7 +971,15 @@ private fun RaiseScreen(onBack: () -> Unit) {
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (on) AccentAmber else card2Color())
-                            .clickable { sens = n }
+                            .clickable {
+                            sens = n
+                            appCtx.keepFit.sendAsync(
+                                Packets.raiseWake(
+                                    lift = true, vibrate = true, dnd = false,
+                                    lightDegree = n,
+                                ),
+                            )
+                        }
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -928,7 +1008,15 @@ private fun RaiseScreen(onBack: () -> Unit) {
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (on) AccentAmber else card2Color())
-                            .clickable { light = i }
+                            .clickable {
+                            light = i
+                            val secs = lights[i].removeSuffix("s").toIntOrNull() ?: 10
+                            appCtx.keepFit.sendAsync(Packets.screenLightTime(secs))
+                            android.widget.Toast.makeText(
+                                appCtx, "Screen light ${lights[i]} → watch",
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1219,10 +1307,10 @@ private fun HealthScreen(app: SmartwatchApp) {
 
             when (HEALTH_STAGES[stage].first) {
                 "heart" -> HeartStage(app, hrOn, hr, goal)
-                "hrtest" -> HrTestStage(hr)
-                "sleep" -> SleepStage()
-                "spo2" -> Spo2Stage()
-                "data" -> DataStage(goal)
+                "hrtest" -> HrTestStage(app, hr)
+                "sleep" -> SleepStage(app)
+                "spo2" -> Spo2Stage(app)
+                "data" -> DataStage(app, goal)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -1285,9 +1373,23 @@ private fun HeartStage(app: SmartwatchApp, hrOn: Boolean, hr: Int?, goal: Int) {
         Text(hr?.toString() ?: "—", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
         Text("bpm live", fontSize = 12.sp, color = mutColor())
         Spacer(Modifier.height(12.dp))
-        MiniBars(listOf(40f, 55f, 62f, 88f, 70f, 58f, 45f), hiIndex = 3)
-        Spacer(Modifier.height(12.dp))
-        StatRow("142" to "Max", "58" to "Min", "76" to "Avg", "62" to "Rest")
+        val hist = app.keepFit.hrHistory.collectAsState().value
+        if (hist.isNotEmpty()) {
+            val vals = hist.map { it.second }
+            MiniBars(vals.takeLast(7).map { it / 100f }, hiIndex = -1)
+            Spacer(Modifier.height(12.dp))
+            StatRow(
+                vals.max().toString() to "Max",
+                vals.min().toString() to "Min",
+                vals.average().toInt().toString() to "Avg",
+                "—" to "Rest",
+            )
+        } else {
+            MiniBars(listOf(40f, 55f, 62f, 88f, 70f, 58f, 45f), hiIndex = 3)
+            Spacer(Modifier.height(12.dp))
+            StatRow("—" to "Max", "—" to "Min", "—" to "Avg", "—" to "Rest")
+            Text("No history yet — start HR test", fontSize = 12.sp, color = mutColor())
+        }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActChip(if (hrOn) "HR ON" else "Enable HR") {
@@ -1300,28 +1402,43 @@ private fun HeartStage(app: SmartwatchApp, hrOn: Boolean, hr: Int?, goal: Int) {
 }
 
 @Composable
-private fun HrTestStage(hr: Int?) {
+private fun HrTestStage(app: SmartwatchApp, hr: Int?) {
     var elapsed by remember { mutableIntStateOf(0) }
     var measuring by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val hist = app.keepFit.hrHistory.collectAsState().value
+    val (hAvg, hMax, hMin) = remember(hist) {
+        if (hist.isEmpty()) Triple("—", "—", "—")
+        else Triple(
+            hist.map { it.second }.average().toInt().toString(),
+            hist.maxOf { it.second }.toString(),
+            hist.minOf { it.second }.toString(),
+        )
+    }
     StageCard("Heart rate test") {
         Text(if (measuring) "Measuring…" else "Tap to start", color = mutColor(), fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
         Text(hr?.let { "$it bpm" } ?: "— bpm", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = txtColor())
         Text("Realtime HR (0x14/0x15)", fontSize = 12.sp, color = mutColor())
         Spacer(Modifier.height(12.dp))
-        StatRow("—" to "Avg", "—" to "Max", "—" to "Min", "${elapsed}″" to "Elapsed")
+        StatRow(hAvg to "Avg", hMax to "Max", hMin to "Min", "${elapsed}″" to "Elapsed")
         Spacer(Modifier.height(12.dp))
         ActChip(if (measuring) "Stop" else "Start test") {
             measuring = !measuring
             if (measuring) {
                 elapsed = 0
+                // JYouPro: live measure 0x14 + auto-HR schedule 0x19
+                app.keepFit.sendAsync(Packets.hrLive(true))
+                app.keepFit.sendAsync(Packets.autoHr(true, 1))
                 scope.launch {
                     while (measuring) {
                         delay(1000)
                         if (measuring) elapsed++
                     }
                 }
+            } else {
+                app.keepFit.sendAsync(Packets.hrLive(false))
+                app.keepFit.sendAsync(Packets.autoHr(false))
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -1330,46 +1447,92 @@ private fun HrTestStage(hr: Int?) {
 }
 
 @Composable
-private fun SleepStage() {
+private fun SleepStage(app: SmartwatchApp) {
+    val deep = app.keepFit.sleepDeep.collectAsState().value
+    val light = app.keepFit.sleepLight.collectAsState().value
+    val awake = app.keepFit.sleepAwake.collectAsState().value
+    val totalMin = deep + light + awake
     StageCard("Sleep") {
-        Text("8:00", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
-        Text("total sleep", fontSize = 12.sp, color = mutColor())
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().height(28.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            listOf(2.3f to AccentBlue, 2.1f to AccentViolet, 0.6f to AccentOrange, 2.6f to AccentBlue)
-                .forEach { (h, c) ->
+        if (totalMin > 0) {
+            Text(
+                "%d:%02d".format(totalMin / 60, totalMin % 60),
+                fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor(),
+            )
+            Text("total sleep · from watch", fontSize = 12.sp, color = mutColor())
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().height(28.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                listOf(
+                    (deep.coerceAtLeast(1).toFloat()) to AccentBlue,
+                    (light.coerceAtLeast(1).toFloat()) to AccentViolet,
+                    (awake.coerceAtLeast(1).toFloat()) to AccentOrange,
+                ).forEach { (h, c) ->
                     Box(Modifier.weight(h).fillMaxHeight().background(c.copy(alpha = 0.85f), RoundedCornerShape(4.dp)))
                 }
+            }
+            Spacer(Modifier.height(12.dp))
+            StatRow(
+                "%d:%02d".format(deep / 60, deep % 60) to "Deep",
+                "%d:%02d".format(light / 60, light % 60) to "Light",
+                "%d:%02d".format(totalMin / 60, totalMin % 60) to "Total",
+                "%d:%02d".format(awake / 60, awake % 60) to "Awake",
+            )
+        } else {
+            Text("—", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
+            Text("No sleep data yet", fontSize = 12.sp, color = mutColor())
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Sync once in JYouPro, then return here. Demo records are removed.",
+                fontSize = 12.5.sp, color = mutColor(), lineHeight = 17.sp,
+            )
         }
-        Spacer(Modifier.height(12.dp))
-        StatRow("5:42" to "Deep", "2:18" to "Light", "8:00" to "Total", "0:35" to "Awake")
     }
 }
 
 @Composable
-private fun Spo2Stage() {
+private fun Spo2Stage(app: SmartwatchApp) {
+    val measuring = app.keepFit.spo2Measuring.collectAsState().value
+    val avg = app.keepFit.spo2Avg.collectAsState().value
     StageCard("Blood oxygen") {
-        Text("97%", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
-        Text("Avg SpO₂", fontSize = 12.sp, color = mutColor())
+        Text(avg?.let { "$it%" } ?: "—%", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
+        Text(if (measuring) "Measuring…" else "Avg SpO₂", fontSize = 12.sp, color = mutColor())
         Spacer(Modifier.height(12.dp))
         MiniBars(listOf(70f, 75f, 80f, 92f, 85f, 88f, 78f), hiIndex = 3)
         Spacer(Modifier.height(12.dp))
-        StatRow("97%" to "Avg SpO₂", "42" to "Avg fatigue")
+        StatRow((avg?.let { "$it%" } ?: "—") to "Avg SpO₂", "—" to "Fatigue")
+        Spacer(Modifier.height(12.dp))
+        ActChip(if (measuring) "Stop SpO₂" else "Start SpO₂") {
+            app.keepFit.sendAsync(Packets.spo2(!measuring))
+        }
     }
 }
 
 @Composable
-private fun DataStage(goal: Int) {
+private fun DataStage(app: SmartwatchApp, goal: Int) {
+    val steps = app.keepFit.stepsToday.collectAsState().value
+    val dist = app.keepFit.distanceM.collectAsState().value
+    val kcal = app.keepFit.kcalToday.collectAsState().value
+    val week = app.keepFit.stepsWeek.collectAsState().value
+    val hrAvg = app.keepFit.hrHistory.collectAsState().value
+        .map { it.second }.takeIf { it.isNotEmpty() }?.average()?.toInt()
     StageCard("Data") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Today", fontWeight = FontWeight.SemiBold, color = txtColor(), modifier = Modifier.weight(1f))
             Text("Share ↗", fontSize = 13.sp, color = AccentBlue)
         }
         Spacer(Modifier.height(12.dp))
-        Text("8,432", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
-        Text("Steps", fontSize = 12.sp, color = mutColor())
+        Text(
+            steps?.let { "%,d".format(it.toLong()) } ?: "—",
+            fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor(),
+        )
+        Text("Steps · from watch", fontSize = 12.sp, color = mutColor())
         Spacer(Modifier.height(12.dp))
-        StatRow("5.8" to "km", "412" to "calories", "6.2" to "Sleep h", "72" to "Avg bpm")
+        val weekSum = week.sum().takeIf { week.any { it > 0 } }
+        StatRow(
+            (dist?.let { "%.1f".format(it / 1000f) } ?: "—") to "km",
+            (kcal?.toString() ?: "—") to "calories",
+            (hrAvg?.toString() ?: "—") to "Avg bpm",
+            (weekSum?.let { "%,d".format(it.toLong()) } ?: "—") to "Week steps",
+        )
         Spacer(Modifier.height(8.dp))
         Text("Goal $goal", fontSize = 12.sp, color = mutColor())
     }
@@ -1394,24 +1557,38 @@ private fun RunScreen(
     var holdProgress by remember { mutableFloatStateOf(0f) }
     var holding by remember { mutableStateOf(false) }
 
+    val context2 = LocalContext.current
+    val app = remember {
+        context2.applicationContext as SmartwatchApp
+    }
+    val watchHr = app.keepFit.hrBpm.collectAsState().value
+
     LaunchedEffect(running, paused) {
         if (running && !paused) {
+            // Live HR on watch for this session
+            app.keepFit.sendAsync(Packets.hrLive(true))
+            app.keepFit.sendAsync(Packets.autoHr(true, 1))
             val t0 = System.currentTimeMillis() - elapsed * 1000
             var baseMax = 0
             var baseMin = 999
             while (running && !paused) {
                 delay(250)
                 val e = (System.currentTimeMillis() - t0) / 1000
-                val bpm = (110 + sin(e / 3.0) * 8 + (e % 7)).toInt()
-                if (bpm > baseMax) baseMax = bpm
-                if (bpm < baseMin) baseMin = bpm
+                val bpm = app.keepFit.hrBpm.value
+                    ?: (110 + sin(e / 3.0) * 8 + (e % 7)).toInt()
+                if (bpm in 30..220) {
+                    if (bpm > baseMax) baseMax = bpm
+                    if (bpm < baseMin) baseMin = bpm
+                }
                 onTick(
                     e,
                     bpm.toString(),
-                    baseMax.toString(),
+                    if (baseMax > 0) baseMax.toString() else "—",
                     if (baseMin < 999) baseMin.toString() else "—",
                 )
             }
+            app.keepFit.sendAsync(Packets.hrLive(false))
+            app.keepFit.sendAsync(Packets.autoHr(false))
         }
     }
 
@@ -1825,11 +2002,23 @@ private fun AddDeviceScreen(app: SmartwatchApp, onBack: () -> Unit) {
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                SatelliteRadar(
-                    foundCount = found.size,
-                    dark = dark,
-                    modifier = Modifier.size(260.dp),
-                )
+                val thumb = runCatching {
+                    androidx.compose.ui.res.painterResource(com.smartwatch.app.R.drawable.watch_thumb)
+                }.getOrNull()
+                if (thumb != null) {
+                    androidx.compose.foundation.Image(
+                        painter = thumb,
+                        contentDescription = "watch",
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier.size(200.dp),
+                    )
+                } else {
+                    SatelliteRadar(
+                        foundCount = found.size,
+                        dark = dark,
+                        modifier = Modifier.size(260.dp),
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))
