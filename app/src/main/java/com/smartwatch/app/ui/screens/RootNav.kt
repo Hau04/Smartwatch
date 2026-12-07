@@ -3,10 +3,17 @@ package com.smartwatch.app.ui.screens
 import android.app.Activity
 import android.graphics.Color as AndroidColor
 import android.widget.Toast
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,24 +49,30 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartwatch.app.R
@@ -101,6 +114,7 @@ private fun mutColor(): Color = if (isSystemInDarkTheme()) DarkTextMuted else Te
 @Composable
 fun RootNav(app: SmartwatchApp) {
     var tab by remember { mutableIntStateOf(0) }
+    var showAddDevice by remember { mutableStateOf(false) }
     val tabs = listOf(
         Tab("Home", Icons.Filled.Home),
         Tab("Health", Icons.Filled.Favorite),
@@ -129,29 +143,44 @@ fun RootNav(app: SmartwatchApp) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(if (dark) DarkBg0 else Bg0)) {
-        when (tab) {
-            0 -> HomeScreen(app, onOpenTab = { tab = it })
-            1 -> HealthScreen(app)
-            2 -> NotifyScreen(app)
-            3 -> SettingsScreen(app)
-        }
-        NavigationBar(containerColor = if (dark) Color(0xFF0A0A10) else Color.White) {
-            tabs.forEachIndexed { i, t ->
-                NavigationBarItem(
-                    selected = tab == i,
-                    onClick = { tab = i },
-                    icon = { Icon(t.icon, t.label, modifier = Modifier.size(22.dp)) },
-                    label = { Text(t.label, fontSize = 12.sp, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = if (dark) DarkTextPrimary else TextPrimary,
-                        selectedTextColor = if (dark) DarkTextPrimary else TextPrimary,
-                        unselectedIconColor = if (dark) DarkTextMuted else TextMuted,
-                        unselectedTextColor = if (dark) DarkTextMuted else TextMuted,
-                        indicatorColor = AccentAmber.copy(alpha = 0.35f),
-                    ),
+    Box(Modifier.fillMaxSize().background(if (dark) DarkBg0 else Bg0)) {
+        Column(Modifier.fillMaxSize()) {
+            when (tab) {
+                0 -> HomeScreen(
+                    app,
+                    onOpenTab = { tab = it },
+                    onOpenAdd = { showAddDevice = true },
                 )
+                1 -> HealthScreen(app)
+                2 -> NotifyScreen(app)
+                3 -> SettingsScreen(app, onOpenAdd = { showAddDevice = true })
             }
+            NavigationBar(containerColor = if (dark) Color(0xFF0A0A10) else Color.White) {
+                tabs.forEachIndexed { i, t ->
+                    NavigationBarItem(
+                        selected = tab == i,
+                        onClick = { tab = i },
+                        icon = { Icon(t.icon, t.label, modifier = Modifier.size(22.dp)) },
+                        label = { Text(t.label, fontSize = 12.sp, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = if (dark) DarkTextPrimary else TextPrimary,
+                            selectedTextColor = if (dark) DarkTextPrimary else TextPrimary,
+                            unselectedIconColor = if (dark) DarkTextMuted else TextMuted,
+                            unselectedTextColor = if (dark) DarkTextMuted else TextMuted,
+                            indicatorColor = AccentAmber.copy(alpha = 0.35f),
+                        ),
+                    )
+                }
+            }
+        }
+
+        // Full-screen Add Device (satellite scan) — covers nav bar
+        if (showAddDevice) {
+            androidx.activity.compose.BackHandler { showAddDevice = false }
+            AddDeviceScreen(
+                app = app,
+                onBack = { showAddDevice = false },
+            )
         }
     }
 }
@@ -159,12 +188,17 @@ fun RootNav(app: SmartwatchApp) {
 // ───────────────────────── HOME (Baseus layout) ─────────────────────────
 
 @Composable
-private fun HomeScreen(app: SmartwatchApp, onOpenTab: (Int) -> Unit) {
+private fun HomeScreen(
+    app: SmartwatchApp,
+    onOpenTab: (Int) -> Unit,
+    onOpenAdd: () -> Unit = {},
+) {
     val state by app.keepFit.state.collectAsState()
     val batt by app.keepFit.battery.collectAsState()
     val hr by app.keepFit.hrBpm.collectAsState()
     val mask by app.keepFit.featureMask.collectAsState()
     val addr by app.settings.watchAddr.collectAsState()
+    val watchName by app.settings.watchName.collectAsState()
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
 
@@ -232,19 +266,22 @@ private fun HomeScreen(app: SmartwatchApp, onOpenTab: (Int) -> Unit) {
                     Modifier
                         .size(36.dp)
                         .background(if (dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.7f), CircleShape)
-                        .clickable { onOpenTab(3) },
+                        .clickable { onOpenAdd() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("+", fontSize = 24.sp, fontWeight = FontWeight.Medium, color = txt)
                 }
             }
 
-            // Device title
+            // Device title — real name only when paired; never a fake name
+            val paired = addr != null
+            val displayName = watchName ?: if (paired) "Smartwatch" else null
             Text(
-                text = when (state) {
-                    LinkState.READY -> "GTR Mini"
-                    LinkState.CONNECTING -> "Connecting…"
-                    else -> addr?.let { "GTR Mini" } ?: "No device"
+                text = when {
+                    state == LinkState.CONNECTING -> "Connecting…"
+                    state == LinkState.READY -> displayName ?: "Smartwatch"
+                    paired -> displayName ?: "Smartwatch"
+                    else -> "No device"
                 },
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
@@ -252,10 +289,11 @@ private fun HomeScreen(app: SmartwatchApp, onOpenTab: (Int) -> Unit) {
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
             Text(
-                text = when (state) {
-                    LinkState.READY -> "Connected · ready"
-                    LinkState.CONNECTING -> "Pairing, hold watch nearby"
-                    else -> "Tap Reconnect to link your watch"
+                text = when {
+                    state == LinkState.READY -> "Connected · ready"
+                    state == LinkState.CONNECTING -> "Pairing, hold watch nearby"
+                    paired -> "Saved · tap Reconnect"
+                    else -> "Tap ＋ to scan for your smartwatch"
                 },
                 fontSize = 14.sp,
                 color = mut,
@@ -284,119 +322,160 @@ private fun HomeScreen(app: SmartwatchApp, onOpenTab: (Int) -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
 
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = cardBg),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            ) {
-                Column(Modifier.padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Watch product image (app icon)
+            if (!paired) {
+                // ── EMPTY: no fake device until pair ──
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        // Dashed watch outline
                         Box(
                             Modifier
-                                .size(96.dp)
-                                .background(well, RoundedCornerShape(20.dp)),
+                                .size(72.dp)
+                                .border(2.dp, mut.copy(alpha = 0.55f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.watch_thumb),
-                                contentDescription = "Watch",
-                                modifier = Modifier.size(84.dp),
-                                tint = Color.Unspecified,
-                            )
-                        }
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "Bass GTR Mini",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = txt,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            // Link pill
-                            val linked = state == LinkState.READY
                             Box(
                                 Modifier
-                                    .background(
-                                        if (linked) Color(0xFF22C55E).copy(alpha = 0.15f)
-                                        else well,
-                                        RoundedCornerShape(999.dp),
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            ) {
-                                Text(
-                                    when (state) {
-                                        LinkState.READY -> "● Connected"
-                                        LinkState.CONNECTING -> "● Connecting…"
-                                        else -> "○ Disconnected"
-                                    },
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (linked) Color(0xFF4ADE80) else mut,
-                                )
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                MiniStat("Battery", batt?.let { "$it%" } ?: "—")
-                                MiniStat("HR", hr?.let { "$it" } ?: "—")
-                                MiniStat("Feats", mask?.let { "0x${it.toString(16)}" } ?: "—")
-                            }
+                                    .size(36.dp)
+                                    .border(2.dp, mut.copy(alpha = 0.55f), RoundedCornerShape(8.dp)),
+                            )
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "No smartwatch paired",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = txt,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Make sure the watch is powered on and nearby,\nthen tap Scan to find it.",
+                            fontSize = 13.sp,
+                            color = mut,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 18.sp,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        ActChip("◉ Scan for watch") {
+                            onOpenAdd()
                         }
                     }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    // Device actions row
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        DeviceAction("Find watch", Modifier.weight(1f)) {
-                            if (!ready()) { toast("Watch not connected yet"); return@DeviceAction }
-                            app.keepFit.sendAsync(Packets.findPhone(3))
-                            toast("Ringing watch…")
-                        }
-                        DeviceAction("Sync time", Modifier.weight(1f)) {
-                            if (!ready()) { toast("Watch not connected yet"); return@DeviceAction }
-                            val tz = java.util.TimeZone.getDefault()
-                            val h = tz.getOffset(System.currentTimeMillis()) / 3_600_000
-                            app.keepFit.sendAsync(Packets.timeSync(System.currentTimeMillis() / 1000, h))
-                            toast("Time synced")
-                        }
-                        DeviceAction("Reconnect", Modifier.weight(1f)) {
-                            when {
-                                state == LinkState.CONNECTING -> toast("Already connecting…")
-                                state == LinkState.READY -> toast("Already connected")
-                                addr != null -> {
-                                    app.keepFit.connect(addr!!)
-                                    toast("Connecting to watch…")
+                }
+            } else {
+                // ── PAIRED: real name · stats only here (no duplicate row) ──
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                ) {
+                    Column(Modifier.padding(20.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Watch product image (app icon)
+                            Box(
+                                Modifier
+                                    .size(96.dp)
+                                    .background(well, RoundedCornerShape(20.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.watch_thumb),
+                                    contentDescription = "Watch",
+                                    modifier = Modifier.size(84.dp),
+                                    tint = Color.Unspecified,
+                                )
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    displayName ?: "Smartwatch",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = txt,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                // Link pill
+                                val linked = state == LinkState.READY
+                                Box(
+                                    Modifier
+                                        .background(
+                                            if (linked) Color(0xFF22C55E).copy(alpha = 0.15f)
+                                            else well,
+                                            RoundedCornerShape(999.dp),
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        when (state) {
+                                            LinkState.READY -> "● Connected"
+                                            LinkState.CONNECTING -> "● Connecting…"
+                                            else -> "○ Disconnected"
+                                        },
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (linked) Color(0xFF4ADE80) else mut,
+                                    )
                                 }
-                                else -> {
-                                    onOpenTab(3) // Settings → Scan
-                                    toast("No saved address — Scan in Settings")
+                                Spacer(Modifier.height(10.dp))
+                                // Stats ONLY beside the watch — never a second strip below
+                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    MiniStat("Battery", batt?.let { "$it%" } ?: "—")
+                                    MiniStat("HR", hr?.let { "$it" } ?: "—")
+                                    MiniStat("Feats", mask?.let { "0x${it.toString(16)}" } ?: "—")
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(16.dp))
+
+                        // Device actions row
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            DeviceAction("Find watch", Modifier.weight(1f)) {
+                                if (!ready()) { toast("Watch not connected yet"); return@DeviceAction }
+                                app.keepFit.sendAsync(Packets.findPhone(3))
+                                toast("Ringing watch…")
+                            }
+                            DeviceAction("Sync time", Modifier.weight(1f)) {
+                                if (!ready()) { toast("Watch not connected yet"); return@DeviceAction }
+                                val tz = java.util.TimeZone.getDefault()
+                                val h = tz.getOffset(System.currentTimeMillis()) / 3_600_000
+                                app.keepFit.sendAsync(Packets.timeSync(System.currentTimeMillis() / 1000, h))
+                                toast("Time synced")
+                            }
+                            DeviceAction("Reconnect", Modifier.weight(1f)) {
+                                when {
+                                    state == LinkState.CONNECTING -> toast("Already connecting…")
+                                    state == LinkState.READY -> toast("Already connected")
+                                    state == LinkState.CONNECTED -> toast("Handshaking…")
+                                    addr != null -> {
+                                        app.keepFit.connect(addr!!)
+                                        toast("Connecting to watch…")
+                                    }
+                                    else -> {
+                                        onOpenAdd()
+                                        toast("Scan for your watch")
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            // ── Quick stats strip ──
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                StatCard("Battery", batt?.let { "$it%" } ?: "—", Modifier.weight(1f))
-                StatCard("Heart rate", hr?.let { "$it bpm" } ?: "—", Modifier.weight(1f))
-                StatCard("Features", mask?.let { "0x${it.toString(16)}" } ?: "—", Modifier.weight(1f))
             }
 
             Spacer(Modifier.height(32.dp))
@@ -415,22 +494,227 @@ private fun MiniStat(label: String, value: String) {
     }
 }
 
+// ───────────────────────── ADD DEVICE · satellite scan ─────────────────────────
+
 @Composable
-private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+private fun AddDeviceScreen(app: SmartwatchApp, onBack: () -> Unit) {
+    val found by app.keepFit.foundWatches.collectAsState()
+    val scanning by app.keepFit.scanning.collectAsState()
+    val state by app.keepFit.state.collectAsState()
+    val context = LocalContext.current
     val dark = isSystemInDarkTheme()
-    val mut = if (dark) DarkTextMuted else TextMuted
+    val pageBg = if (dark) DarkBg0 else Bg0
+    val cardBg = if (dark) DarkBg1 else Color.White
     val txt = if (dark) DarkTextPrimary else TextPrimary
-    val card = if (dark) DarkBg1 else Color.White
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = card),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (dark) 0.dp else 1.dp),
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(label, color = mut, fontSize = 12.sp)
-            Spacer(Modifier.height(4.dp))
-            Text(value, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = txt, maxLines = 1)
+    val mut = if (dark) DarkTextMuted else TextMuted
+    val well = if (dark) DarkSurface2 else Surface2
+
+    // Kick off scan when the screen opens
+    LaunchedEffect(Unit) { app.keepFit.startScan() }
+    DisposableEffect(Unit) {
+        onDispose { app.keepFit.stopScan() }
+    }
+
+    Box(Modifier.fillMaxSize().background(pageBg)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            // Top bar
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .background(well, CircleShape)
+                        .clickable {
+                            app.keepFit.stopScan()
+                            onBack()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("‹", fontSize = 22.sp, color = txt)
+                }
+                Spacer(Modifier.width(14.dp))
+                Text("Add Device", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = txt)
+            }
+
+            Text(
+                "Searching for nearby devices.",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                color = txt,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Keep the watch powered on and within range. Only smartwatches are shown — headphones, buds and other Bluetooth gear are filtered out.",
+                fontSize = 13.sp,
+                color = mut,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+
+            Spacer(Modifier.height(20.dp))
+
+            // ── Satellite / radar ──
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                SatelliteRadar(
+                    foundCount = found.size,
+                    dark = dark,
+                    modifier = Modifier.size(260.dp),
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (scanning) {
+                    "Watch filter ON · scanning…"
+                } else {
+                    "Watch filter ON · ${found.size} smartwatch(es) found"
+                },
+                fontSize = 12.sp,
+                color = mut,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(horizontal = 20.dp),
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            if (found.isEmpty()) {
+                Text(
+                    if (scanning) "Scanning…" else "No smartwatches nearby",
+                    fontSize = 14.sp,
+                    color = mut,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(bottom = 24.dp),
+                )
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    found.forEach { w ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(cardBg, RoundedCornerShape(18.dp))
+                                .clickable {
+                                    app.keepFit.stopScan()
+                                    app.settings.setWatchAddr(w.address)
+                                    app.settings.setWatchName(w.name)
+                                    // connect() no-ops unless DISCONNECTED — drop old link first
+                                    if (app.keepFit.state.value != LinkState.DISCONNECTED) {
+                                        app.keepFit.disconnect()
+                                    }
+                                    app.keepFit.connect(w.address)
+                                    toastPair(context, w.name)
+                                    onBack()
+                                }
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            // Small circle watch icon
+                            Box(
+                                Modifier
+                                    .size(44.dp)
+                                    .background(well, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(22.dp)
+                                        .border(2.5.dp, txt, CircleShape),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(w.name, fontWeight = FontWeight.SemiBold, color = txt, fontSize = 15.sp)
+                                Text(
+                                    w.address,
+                                    color = mut,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            Text(
+                                "${w.rssi} dBm",
+                                color = mut,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun toastPair(context: android.content.Context, name: String) {
+    Toast.makeText(context, "Pairing $name…", Toast.LENGTH_SHORT).show()
+}
+
+/** Radar sweep + concentric rings; blips for each found watch. */
+@Composable
+private fun SatelliteRadar(foundCount: Int, dark: Boolean, modifier: Modifier = Modifier) {
+    val ring = if (dark) Color.White.copy(alpha = 0.18f) else Color(0xFF16161A).copy(alpha = 0.14f)
+    val sweepColor = AccentAmber.copy(alpha = 0.55f)
+    val blip = AccentAmber
+    val transition = rememberInfiniteTransition(label = "radar")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2400, LinearEasing)),
+        label = "sweep",
+    )
+
+    Canvas(modifier) {
+        val c = center
+        val maxR = size.minDimension / 2f
+        // rings
+        for (i in 1..4) {
+            drawCircle(
+                color = ring,
+                radius = maxR * i / 4f,
+                style = Stroke(width = 2.dp.toPx()),
+            )
+        }
+        // cross
+        drawLine(ring, Offset(c.x - maxR, c.y), Offset(c.x + maxR, c.y), 2.dp.toPx())
+        drawLine(ring, Offset(c.x, c.y - maxR), Offset(c.x, c.y + maxR), 2.dp.toPx())
+        // sweep wedge (simple rotating line + trailing arc)
+        val rad = Math.toRadians(angle.toDouble())
+        val ex = c.x + maxR * kotlin.math.cos(rad).toFloat()
+        val ey = c.y + maxR * kotlin.math.sin(rad).toFloat()
+        drawLine(sweepColor, c, Offset(ex, ey), 3.dp.toPx())
+        // blips in fixed orbits
+        val n = foundCount.coerceAtMost(6)
+        for (i in 0 until n) {
+            val a = (i * 57.0 + 25.0)
+            val ar = Math.toRadians(a)
+            val rr = maxR * (0.35f + 0.15f * (i % 3))
+            val bx = c.x + rr * kotlin.math.cos(ar).toFloat()
+            val by = c.y + rr * kotlin.math.sin(ar).toFloat()
+            drawCircle(blip, radius = 7.dp.toPx(), center = Offset(bx, by))
+            drawCircle(
+                if (dark) Color.Black else Color.White,
+                radius = 3.dp.toPx(),
+                center = Offset(bx, by),
+            )
         }
     }
 }
@@ -517,7 +801,7 @@ private fun HealthScreen(app: SmartwatchApp) {
                 Column {
                     Text("Heart rate", fontWeight = FontWeight.SemiBold, color = txtColor())
                     Text(
-                        if (hrOn) "Auto monitoring on (hourly)" else "Off",
+                        if (hrOn) "Continuous · every 1 min" else "Off",
                         color = mutColor(), fontSize = 13.sp,
                     )
                 }
@@ -525,7 +809,8 @@ private fun HealthScreen(app: SmartwatchApp) {
                     checked = hrOn,
                     onCheckedChange = { v ->
                         app.settings.setHrEnabled(v)
-                        app.keepFit.sendAsync(Packets.autoHr(v, 60))
+                        // JYouPro continuous: window 00:00–23:59, interval 1 min, duration byte fixed 1
+                        app.keepFit.sendAsync(Packets.autoHr(v, 1))
                     },
                 )
             }
@@ -594,7 +879,7 @@ private fun NotifyScreen(app: SmartwatchApp) {
 // ───────────────────────── SETTINGS ─────────────────────────
 
 @Composable
-private fun SettingsScreen(app: SmartwatchApp) {
+private fun SettingsScreen(app: SmartwatchApp, onOpenAdd: () -> Unit = {}) {
     val state by app.keepFit.state.collectAsState()
     val addr by app.settings.watchAddr.collectAsState()
     val context = LocalContext.current
@@ -615,8 +900,13 @@ private fun SettingsScreen(app: SmartwatchApp) {
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActChip("Scan") {
-                        ScanForWatch(app)
-                        Toast.makeText(context, "Scanning / connecting…", Toast.LENGTH_SHORT).show()
+                        when {
+                            addr != null -> {
+                                ScanForWatch(app)
+                                Toast.makeText(context, "Connecting to saved watch…", Toast.LENGTH_SHORT).show()
+                            }
+                            else -> onOpenAdd() // no device yet → satellite Add Device
+                        }
                     }
                     ActChip("Disconnect") {
                         app.keepFit.disconnect()

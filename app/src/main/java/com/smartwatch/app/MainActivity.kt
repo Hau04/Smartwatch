@@ -55,6 +55,15 @@ class MainActivity : ComponentActivity() {
         cellular.start(this)
         val app = application as SmartwatchApp
         app.settings.watchAddr.value?.let { addr ->
+            // Recover real device name for the entry card (once)
+            if (app.settings.watchName.value == null) {
+                try {
+                    val bm = getSystemService(android.bluetooth.BluetoothManager::class.java)
+                    val n = bm?.adapter?.getRemoteDevice(addr)?.name
+                    if (!n.isNullOrBlank()) app.settings.setWatchName(n)
+                } catch (_: Throwable) {
+                }
+            }
             if (app.keepFit.state.value == com.smartwatch.app.ble.LinkState.DISCONNECTED) {
                 app.keepFit.connect(addr)
             }

@@ -5,7 +5,11 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** User preferences — HR is on/off only (no interval picker; firmware ignores it). */
+/**
+ * User preferences — HR is on/off only.
+ * Wire note (JYouPro RE): 0x19 duration byte is always 1 (SDK ignores its duration arg);
+ * continuous cadence is the **interval** byte (we send 1 min, window 00:00–23:59).
+ */
 class SettingsRepo(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("smartwatch", Context.MODE_PRIVATE)
@@ -18,6 +22,10 @@ class SettingsRepo(context: Context) {
 
     private val _watchAddr = MutableStateFlow(prefs.getString("watch_addr", null))
     val watchAddr: StateFlow<String?> = _watchAddr
+
+    /** Real device name from BLE scan (null until paired). */
+    private val _watchName = MutableStateFlow(prefs.getString("watch_name", null))
+    val watchName: StateFlow<String?> = _watchName
 
     fun setHrEnabled(v: Boolean) {
         prefs.edit().putBoolean("hr_enabled", v).apply()
@@ -32,5 +40,10 @@ class SettingsRepo(context: Context) {
     fun setWatchAddr(addr: String) {
         prefs.edit().putString("watch_addr", addr).apply()
         _watchAddr.value = addr
+    }
+
+    fun setWatchName(name: String?) {
+        prefs.edit().putString("watch_name", name).apply()
+        _watchName.value = name
     }
 }

@@ -7,6 +7,9 @@ import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.Build
 import kotlinx.coroutines.CoroutineScope
@@ -57,8 +60,101 @@ class KeepFitClient(private val context: Context) {
     private val _deviceActions = MutableSharedFlow<Int>(extraBufferCapacity = 16)
     val deviceActions: SharedFlow<Int> = _deviceActions.asSharedFlow()
 
+    /** One smartwatch found during Add Device scan. */
+    data class FoundWatch(val address: String, val name: String, val rssi: Int)
+
+    private val _foundWatches = MutableStateFlow<List<FoundWatch>>(emptyList())
+    val foundWatches: StateFlow<List<FoundWatch>> = _foundWatches.asStateFlow()
+
+    private val _scanning = MutableStateFlow(false)
+    val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
+
     private var lastPing = 0L
     private var keepaliveJob: kotlinx.coroutines.Job? = null
+    private var scanStopJob: kotlinx.coroutines.Job? = null
+
+    private val scanLock = Any()
+
+    private val scanCallback = object : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            val dev = result.device ?: return
+            val name = result.scanRecord?.deviceName ?: dev.name ?: return
+            if (!isSmartWatchName(name)) return // filter buds / speakers / phones
+            val item = FoundWatch(dev.address, name, result.rssi)
+            synchronized(scanLock) {
+                val cur = _foundWatches.value
+                if (cur.none { it.address == item.address }) {
+                    _foundWatches.value = (cur + item).sortedByDescending { it.rssi }
+                }
+            }
+        }
+
+        override fun onScanFailed(errorCode: Int) {
+            _scanning.value = false
+        }
+    }
+
+    /**
+     * Smartwatch-only filter for the satellite scanner.
+     * KeepFit bands advertise names like “GTR Mini”, “Watch”, “Band”, or a product code;
+     * reject obvious audio / phone / PC gear.
+     */
+    private fun isSmartWatchName(raw: String): Boolean {
+        val n = raw.lowercase()
+        val deny = listOf(
+            "buds", "headphone", "headset", "earbud", "airpods", "speaker",
+            "soundbar", "audio", "car", "mouse", "keyboard", "tv ", "box",
+            "hs-", "jbl", "harman", "sony wh", "wh-1000", "qc", "freebuds",
+            "redmi buds", "oppo enco", "galaxy buds", "life p", "air3",
+        )
+        if (deny.any { n.contains(it) }) return false
+        val allow = listOf(
+            "watch", "band", "gtr", "fit", "tracker", "bracelet", "mibro",
+            "smart", "wear", "clock", "mi band", "amazfit", "huami", "keepfit",
+            "ibracelet", "gtr mini", "buds watch", // last is rare; still a watch
+        )
+        if (allow.any { n.contains(it) }) return true
+        // Unknown short names: accept only if they look like product codes (e.g. “ELI-NX9” is phone — deny)
+        val phoneish = listOf("phone", "sm-", "pixel", "iphone", "honor", "xiaomi", "redmi", "oppo", "vivo", "samsung")
+        if (phoneish.any { n.contains(it) }) return false
+        // Conservative: only accept if name is short and alphanumeric like a band model
+        return n.length in 3..20 && n.any { it.isDigit() } && !n.contains("phone")
+    }
+
+    @SuppressLint("MissingPermission")
+    fun startScan() {
+        stopScan() // cancel any previous auto-stop so a new scan is not killed early
+        try {
+            val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            val scanner = bm.adapter?.bluetoothLeScanner ?: return
+            synchronized(scanLock) { _foundWatches.value = emptyList() }
+            _scanning.value = true
+            val settings = ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .build()
+            scanner.startScan(null, settings, scanCallback)
+            // auto-stop after 12s (job cancelled by next start/stopScan)
+            scanStopJob = scope.launch {
+                delay(12_000)
+                stopScan()
+            }
+        } catch (_: Exception) {
+            _scanning.value = false
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun stopScan() {
+        scanStopJob?.cancel()
+        scanStopJob = null
+        if (!_scanning.value) return
+        _scanning.value = false
+        try {
+            val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            bm.adapter?.bluetoothLeScanner?.stopScan(scanCallback)
+        } catch (_: Exception) {
+        }
+    }
 
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {

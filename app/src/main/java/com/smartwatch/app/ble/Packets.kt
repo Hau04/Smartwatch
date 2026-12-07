@@ -103,8 +103,14 @@ object Packets {
         return pkt(OP_TIME, *u32leInts(e), tzHours)
     }
 
-    fun autoHr(enable: Boolean, intervalMin: Int = 60): ByteArray =
-        pkt(OP_AUTO_HR, 0, 0, 23, 59, if (enable) 1 else 0, intervalMin, 1)
+    /**
+     * Auto-HR schedule (JYouPro setAutoHeartMode → 0x19):
+     * `[0x19, startH, startM, endH, endM, enable, interval%255, duration]`.
+     * Official SDK **hardcodes duration = 1** and ignores its duration arg;
+     * continuous measuring = full-day window + **interval = 1 minute**.
+     */
+    fun autoHr(enable: Boolean, intervalMin: Int = 1): ByteArray =
+        pkt(OP_AUTO_HR, 0, 0, 23, 59, if (enable) 1 else 0, intervalMin.coerceIn(1, 254), 1)
 
     fun hrLive(on: Boolean): ByteArray =
         if (on) pkt(OP_HR_LIVE_ON, 0, 0, 0, 0, 1) else pkt(OP_HR_LIVE_OFF, 0, 0, 0, 0, 1)
