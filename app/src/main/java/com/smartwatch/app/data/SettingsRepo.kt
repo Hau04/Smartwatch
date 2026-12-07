@@ -6,9 +6,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * User preferences — HR is on/off only.
+ * User preferences — HR, goal, pairing, theme.
  * Wire note (JYouPro RE): 0x19 duration byte is always 1 (SDK ignores its duration arg);
  * continuous cadence is the **interval** byte (we send 1 min, window 00:00–23:59).
+ *
+ * theme_mode: "system" | "dark" | "light" (Me → Settings → Theme)
  */
 class SettingsRepo(context: Context) {
     private val prefs: SharedPreferences =
@@ -26,6 +28,9 @@ class SettingsRepo(context: Context) {
     /** Real device name from BLE scan (null until paired). */
     private val _watchName = MutableStateFlow(prefs.getString("watch_name", null))
     val watchName: StateFlow<String?> = _watchName
+
+    private val _themeMode = MutableStateFlow(prefs.getString("theme_mode", "system") ?: "system")
+    val themeMode: StateFlow<String> = _themeMode
 
     fun setHrEnabled(v: Boolean) {
         prefs.edit().putBoolean("hr_enabled", v).apply()
@@ -45,5 +50,10 @@ class SettingsRepo(context: Context) {
     fun setWatchName(name: String?) {
         prefs.edit().putString("watch_name", name).apply()
         _watchName.value = name
+    }
+
+    fun setThemeMode(mode: String) {
+        prefs.edit().putString("theme_mode", mode).apply()
+        _themeMode.value = mode
     }
 }

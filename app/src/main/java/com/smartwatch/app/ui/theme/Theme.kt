@@ -69,16 +69,17 @@ private val DarkScheme = darkColorScheme(
     onError = Color.White,
 )
 
-/** True when the app is using the dark palette (system or forced). */
-object ThemeColors {
-    @Composable
-    fun isDark(): Boolean = isSystemInDarkTheme()
-}
-
+/**
+ * @param mode "system" | "dark" | "light" — Me → Settings → Theme
+ */
 @Composable
-fun SmartwatchTheme(content: @Composable () -> Unit) {
-    // Follow system: dark if system is dark, else Baseus light/khaki
-    val dark = isSystemInDarkTheme()
+fun SmartwatchTheme(mode: String = "system", content: @Composable () -> Unit) {
+    val sysDark = isSystemInDarkTheme()
+    val dark = when (mode) {
+        "dark" -> true
+        "light" -> false
+        else -> sysDark
+    }
     MaterialTheme(
         colorScheme = if (dark) DarkScheme else LightScheme,
         content = content,

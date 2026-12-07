@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.smartwatch.app.call.CellularCallMonitor
 import com.smartwatch.app.ble.DeviceActionDispatcher
@@ -42,7 +44,8 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            SmartwatchTheme {
+            val themeMode by app.settings.themeMode.collectAsState()
+            SmartwatchTheme(mode = themeMode) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     RootNav(app = app)
                 }
@@ -54,7 +57,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         cellular.start(this)
         val app = application as SmartwatchApp
-        app.settings.watchAddr.value?.let { addr ->
+        app.settings.watchAddr.value?.takeIf { it.isNotBlank() }?.let { addr ->
             // Recover real device name for the entry card (once)
             if (app.settings.watchName.value == null) {
                 try {

@@ -3,28 +3,23 @@ package com.smartwatch.app.ui.screens
 import android.app.Activity
 import android.graphics.Color as AndroidColor
 import android.widget.Toast
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,7 +33,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -49,89 +43,148 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.smartwatch.app.R
 import com.smartwatch.app.SmartwatchApp
 import com.smartwatch.app.ble.LinkState
 import com.smartwatch.app.ble.Packets
 import com.smartwatch.app.ui.theme.AccentAmber
+import com.smartwatch.app.ui.theme.AccentBlue
+import com.smartwatch.app.ui.theme.AccentGreen
+import com.smartwatch.app.ui.theme.AccentOrange
+import com.smartwatch.app.ui.theme.AccentRed
+import com.smartwatch.app.ui.theme.AccentViolet
 import com.smartwatch.app.ui.theme.Bg0
-import com.smartwatch.app.ui.theme.Bg1
-import com.smartwatch.app.ui.theme.GradientBlue
-import com.smartwatch.app.ui.theme.GradientYellow
-import com.smartwatch.app.ui.theme.Surface2
-import com.smartwatch.app.ui.theme.TextMuted
-import com.smartwatch.app.ui.theme.TextPrimary
-import com.smartwatch.app.ui.theme.DarkGradientBlue
-import com.smartwatch.app.ui.theme.DarkGradientYellow
-import com.smartwatch.app.ui.theme.DarkAccentCyan
+import com.smartwatch.app.ui.theme.DarkBg0
+import com.smartwatch.app.ui.theme.DarkBg1
+import com.smartwatch.app.ui.theme.DarkBg2
 import com.smartwatch.app.ui.theme.DarkTextMuted
 import com.smartwatch.app.ui.theme.DarkTextPrimary
-import com.smartwatch.app.ui.theme.DarkSurface2
-import com.smartwatch.app.ui.theme.DarkBg1
-import com.smartwatch.app.ui.theme.DarkBg0
+import com.smartwatch.app.ui.theme.TextMuted
+import com.smartwatch.app.ui.theme.TextPrimary
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.sin
 
-private data class Tab(val label: String, val icon: ImageVector)
-
-@Composable
-private fun cardColor(): Color = if (isSystemInDarkTheme()) DarkBg1 else Color.White
-
-@Composable
-private fun pageBg(): Color = if (isSystemInDarkTheme()) DarkBg0 else Bg0
+/** Dark palette follows Me → Settings → Theme (system|dark|light), not only system. */
+internal val LocalAppDark = compositionLocalOf { false }
 
 @Composable
-private fun txtColor(): Color = if (isSystemInDarkTheme()) DarkTextPrimary else TextPrimary
+private fun cardColor(): Color = if (LocalAppDark.current) DarkBg1 else Color.White
 
 @Composable
-private fun mutColor(): Color = if (isSystemInDarkTheme()) DarkTextMuted else TextMuted
+private fun pageBg(): Color = if (LocalAppDark.current) DarkBg0 else Bg0
 
+@Composable
+private fun txtColor(): Color = if (LocalAppDark.current) DarkTextPrimary else TextPrimary
+
+@Composable
+private fun mutColor(): Color = if (LocalAppDark.current) DarkTextMuted else TextMuted
+
+@Composable
+private fun lineColor(): Color = if (LocalAppDark.current) Color(0xFF232331) else Color(0xFFE4DCC8)
+
+@Composable
+private fun card2Color(): Color = if (LocalAppDark.current) DarkBg2 else Color(0xFFF7F3EA)
+
+private val TAB_ROUTES = listOf("home", "health", "sport", "device", "me")
+
+private data class SportMode(val name: String, val emoji: String, val outdoor: Boolean)
+
+private val SPORT_MODES = listOf(
+    SportMode("Walk", "🚶", true),
+    SportMode("Run", "🏃", true),
+    SportMode("Cycling", "🚴", true),
+    SportMode("Mountaineering", "🧗", true),
+    SportMode("Badminton", "🏸", false),
+    SportMode("Pingpong", "🏓", false),
+    SportMode("Basketball", "🏀", false),
+    SportMode("Football", "⚽", false),
+    SportMode("Jump rope", "🪢", false),
+    SportMode("Tennis", "🎾", false),
+    SportMode("Yoga", "🧘", false),
+    SportMode("Golf", "⛳", false),
+    SportMode("Volleyball", "🏐", false),
+    SportMode("Pilates", "🧘", false),
+    SportMode("Skiing", "⛷️", true),
+)
+
+private val HEALTH_STAGES = listOf(
+    Triple("heart", "Heart rate", "❤️"),
+    Triple("hrtest", "Heart rate test", "🧪"),
+    Triple("sleep", "Sleep", "🌙"),
+    Triple("spo2", "Blood oxygen", "🫁"),
+    Triple("data", "Data", "📊"),
+)
+
+private val WEEK_BARS = listOf(45f, 62f, 38f, 92f, 70f, 55f, 30f)
+private val WEEK_DAYS = listOf("M", "T", "W", "T", "F", "S", "S")
+
+private data class RecItem(val emoji: String, val title: String, val when_: String, val meta: String, val tint: Color)
+
+private fun defaultRecs(): List<RecItem> = listOf(
+    RecItem("🏃", "Outdoor Run", "Yesterday · 18:20", "5.24 km · 32:10", AccentOrange),
+    RecItem("🚶", "Walking", "Dec 4 · 07:15", "3.10 km · 41:02", AccentGreen),
+    RecItem("🚴", "Cycling", "Dec 2 · 17:40", "12.6 km · 38:44", AccentBlue),
+)
 
 @Composable
 fun RootNav(app: SmartwatchApp) {
-    var tab by remember { mutableIntStateOf(0) }
-    var showAddDevice by remember { mutableStateOf(false) }
-    val tabs = listOf(
-        Tab("Home", Icons.Filled.Home),
-        Tab("Health", Icons.Filled.Favorite),
-        Tab("Notify", Icons.Filled.Notifications),
-        Tab("Settings", Icons.Filled.Settings),
-    )
+    var route by remember { mutableStateOf("home") }
+    val themeMode by app.settings.themeMode.collectAsState()
+    val dark = when (themeMode) {
+        "dark" -> true
+        "light" -> false
+        else -> isSystemInDarkTheme()
+    }
 
-    // Status / nav bar follow system theme
-    val dark = isSystemInDarkTheme()
+    var runSport by remember { mutableStateOf(SPORT_MODES[1]) }
+    var runRunning by remember { mutableStateOf(false) }
+    var runPaused by remember { mutableStateOf(false) }
+    var runElapsed by remember { mutableStateOf(0L) }
+    var runAvg by remember { mutableStateOf("—") }
+    var runMax by remember { mutableStateOf("—") }
+    var runMin by remember { mutableStateOf("—") }
+
     val view = LocalView.current
     SideEffect {
         try {
             val activity = view.context as? Activity ?: return@SideEffect
             @Suppress("DEPRECATION")
-            activity.window.statusBarColor = AndroidColor.parseColor(if (dark) "#05060A" else "#F4F2ED")
+            activity.window.statusBarColor = AndroidColor.parseColor(if (dark) "#05060A" else "#F3EFE6")
             @Suppress("DEPRECATION")
-            activity.window.navigationBarColor = AndroidColor.parseColor(if (dark) "#0A0A10" else "#FFFFFF")
+            activity.window.navigationBarColor = AndroidColor.parseColor(if (dark) "#0A0A10" else "#EFE8DA")
             if (!dark) {
                 @Suppress("DEPRECATION")
                 activity.window.decorView.systemUiVisibility =
@@ -139,368 +192,1556 @@ fun RootNav(app: SmartwatchApp) {
                         android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             }
         } catch (_: Throwable) {
-            // never crash the UI over status-bar cosmetics
         }
     }
 
-    Box(Modifier.fillMaxSize().background(if (dark) DarkBg0 else Bg0)) {
-        Column(Modifier.fillMaxSize()) {
-            // weight(1f): screens use fillMaxSize — without this they eat the
-            // Column and squeeze NavigationBar to 0 px (stuck on Home, no tabs).
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (tab) {
-                    0 -> HomeScreen(
-                        app,
-                        onOpenTab = { tab = it },
-                        onOpenAdd = { showAddDevice = true },
+    CompositionLocalProvider(LocalAppDark provides dark) {
+        Box(Modifier.fillMaxSize().background(pageBg())) {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (route) {
+                        "home", "home-empty" -> HomeScreen(
+                            app,
+                            empty = route == "home-empty",
+                            onGo = { route = it },
+                        )
+                        "add" -> AddDeviceScreen(
+                            app,
+                            onBack = {
+                                route = if (app.settings.watchAddr.value.isNullOrBlank()) "home-empty" else "home"
+                            },
+                        )
+                        "health" -> HealthScreen(app)
+                        "sport" -> SportScreen(
+                            onOpenSport = { mode ->
+                                runSport = mode
+                                runRunning = false
+                                runPaused = false
+                                runElapsed = 0L
+                                runAvg = "—"; runMax = "—"; runMin = "—"
+                                route = "run"
+                            },
+                            onOpenRec = { route = "exdetail" },
+                        )
+                        "device" -> DeviceScreen(app, onGo = { route = it })
+                        "raise" -> RaiseScreen(onBack = { route = "device" })
+                        "me" -> MeScreen(app, onGo = { route = it })
+                        "notify" -> NotifyScreen(onBack = { route = "me" })
+                        "healthset" -> HealthSetScreen(onBack = { route = "me" })
+                        "run" -> RunScreen(
+                            sport = runSport,
+                            running = runRunning,
+                            paused = runPaused,
+                            elapsed = runElapsed,
+                            avg = runAvg, maxBpm = runMax, minBpm = runMin,
+                            onRunningChange = {
+                                runRunning = it
+                                if (it) {
+                                    runPaused = false
+                                    runElapsed = 0L
+                                    runAvg = "—"; runMax = "—"; runMin = "—"
+                                }
+                            },
+                            onPausedChange = { runPaused = it },
+                            onTick = { e, a, mx, mn ->
+                                runElapsed = e; runAvg = a; runMax = mx; runMin = mn
+                            },
+                            onStop = { route = "exdetail" },
+                            onBack = { route = "sport" },
+                        )
+                        "exdetail" -> ExDetailScreen(
+                            title = "${runSport.emoji} ${if (runSport.name == "Run") "Outdoor Run" else runSport.name}",
+                            outdoor = runSport.outdoor,
+                            elapsed = runElapsed,
+                            avg = runAvg,
+                            onBack = { route = "sport" },
+                        )
+                        else -> HomeScreen(app, empty = false, onGo = { route = it })
+                    }
+                }
+                if (route in TAB_ROUTES || route == "notify" || route == "healthset") {
+                    BottomNav(
+                        current = when (route) {
+                            "notify", "healthset" -> "me"
+                            "home-empty" -> "home"
+                            else -> route
+                        },
+                        onGo = { r -> route = r },
                     )
-                    1 -> HealthScreen(app)
-                    2 -> NotifyScreen(app)
-                    3 -> SettingsScreen(app, onOpenAdd = { showAddDevice = true })
                 }
             }
-            NavigationBar(containerColor = if (dark) Color(0xFF0A0A10) else Color.White) {
-                tabs.forEachIndexed { i, t ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = { Icon(t.icon, t.label, modifier = Modifier.size(22.dp)) },
-                        label = { Text(t.label, fontSize = 12.sp, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = if (dark) DarkTextPrimary else TextPrimary,
-                            selectedTextColor = if (dark) DarkTextPrimary else TextPrimary,
-                            unselectedIconColor = if (dark) DarkTextMuted else TextMuted,
-                            unselectedTextColor = if (dark) DarkTextMuted else TextMuted,
-                            indicatorColor = AccentAmber.copy(alpha = 0.35f),
-                        ),
-                    )
-                }
-            }
-        }
-
-        // Full-screen Add Device (satellite scan) — covers nav bar
-        if (showAddDevice) {
-            androidx.activity.compose.BackHandler { showAddDevice = false }
-            AddDeviceScreen(
-                app = app,
-                onBack = { showAddDevice = false },
-            )
         }
     }
 }
 
-// ───────────────────────── HOME (Baseus layout) ─────────────────────────
+@Composable
+private fun BottomNav(current: String, onGo: (String) -> Unit) {
+    val items = listOf(
+        Triple("home", "🏠", "Home"),
+        Triple("health", "❤️", "Health"),
+        Triple("sport", "📊", "Sport"),
+        Triple("device", "⌚", "Device"),
+        Triple("me", "👤", "Me"),
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (LocalAppDark.current) Color(0xFF0A0A10) else Color(0xFFEFE8DA))
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        items.forEach { (key, icon, label) ->
+            val on = current == key
+            Column(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onGo(key) }
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(icon, fontSize = 18.sp)
+                Text(
+                    label,
+                    fontSize = 11.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (on) txtColor() else mutColor(),
+                )
+            }
+        }
+    }
+}
 
 @Composable
-private fun HomeScreen(
-    app: SmartwatchApp,
-    onOpenTab: (Int) -> Unit,
-    onOpenAdd: () -> Unit = {},
+private fun AppHeader(title: String, end: String = "", onBack: (() -> Unit)? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center,
+            ) { Text("‹", fontSize = 22.sp, color = txtColor()) }
+            Spacer(Modifier.width(8.dp))
+        } else {
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .background(AccentAmber, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Text("S", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF16161A)) }
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = txtColor(), modifier = Modifier.weight(1f))
+        if (end.isNotEmpty()) {
+            Text(end, fontSize = 14.sp, color = mutColor(), modifier = Modifier.padding(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = mutColor(),
+        modifier = Modifier.padding(start = 18.dp, top = 14.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun ListCard(children: @Composable Column.() -> Unit) {
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = cardColor()),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp),
+    ) {
+        Column(Modifier.padding(vertical = 2.dp), content = children)
+    }
+}
+
+@Composable
+private fun RowItem(
+    emoji: String,
+    tint: Color,
+    title: String,
+    end: @Composable (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
 ) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(32.dp)
+                .background(tint.copy(alpha = 0.15f), RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center,
+        ) { Text(emoji, fontSize = 15.sp) }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            title,
+            fontSize = 14.5.sp,
+            color = txtColor(),
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (end != null) end() else Text("›", color = mutColor(), fontSize = 16.sp)
+    }
+}
+
+@Composable
+private fun AppSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    Switch(checked = on, onCheckedChange = onChange)
+}
+
+@Composable
+private fun StatChip(label: String, value: String) {
+    Column {
+        Text(label, fontSize = 11.sp, color = mutColor())
+        Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = txtColor())
+    }
+}
+
+@Composable
+private fun HomeAct(label: String, onClick: () -> Unit) {
+    val context = LocalContext.current
+    Box(
+        Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(card2Color())
+            .clickable { onClick() }
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = txtColor()) }
+}
+
+@Composable
+private fun PStat(v: String, l: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(v, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = txtColor())
+        Text(l, fontSize = 11.sp, color = mutColor())
+    }
+}
+
+private fun fmtTime(s: Long): String {
+    val m = s / 60
+    val sec = s % 60
+    return "%02d:%02d".format(m, sec)
+}
+
+// ───────────────────────── HOME ─────────────────────────
+
+@Composable
+private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Unit) {
     val state by app.keepFit.state.collectAsState()
     val batt by app.keepFit.battery.collectAsState()
     val hr by app.keepFit.hrBpm.collectAsState()
     val mask by app.keepFit.featureMask.collectAsState()
     val addr by app.settings.watchAddr.collectAsState()
-    val watchName by app.settings.watchName.collectAsState()
+    val name by app.settings.watchName.collectAsState()
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val connected = !addr.isNullOrBlank() && state == LinkState.READY
 
-    // Entry follows system: dark → dark palette, light → Baseus khaki
-    val pageBg = if (dark) DarkBg0 else Bg0
-    val cardBg = if (dark) DarkBg1 else Color.White
-    val txt = if (dark) DarkTextPrimary else TextPrimary
-    val mut = if (dark) DarkTextMuted else TextMuted
-    val well = if (dark) DarkSurface2 else Surface2
-    val gradA = if (dark) DarkGradientYellow else GradientYellow
-    val gradB = if (dark) DarkGradientBlue else GradientBlue
-    val actBg = if (dark) Color(0xFF1E1E26) else Color(0xFF16161A)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(30.dp).background(AccentAmber, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Text("S", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF16161A)) }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (empty || addr.isNullOrBlank()) "No device" else (name ?: "GTR Mini"),
+                fontSize = 22.sp, fontWeight = FontWeight.Bold, color = txtColor(),
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(card2Color())
+                    .clickable { onGo("add") },
+                contentAlignment = Alignment.Center,
+            ) { Text("＋", fontSize = 18.sp, color = txtColor()) }
+        }
+        Text(
+            when {
+                empty || addr.isNullOrBlank() -> "Tap ＋ to scan for your smartwatch"
+                connected -> "Connected · ready"
+                else -> "Paired · ${state.name.lowercase()}"
+            },
+            fontSize = 13.sp, color = mutColor(),
+            modifier = Modifier.padding(horizontal = 18.dp),
+        )
 
-    fun toast(msg: String) =
-        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        SectionTitle("My Device")
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            if (empty || addr.isNullOrBlank()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("⌚", fontSize = 40.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("No smartwatch paired", fontWeight = FontWeight.SemiBold, color = txtColor())
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Make sure the watch is powered on and nearby,\nthen tap Scan to find it.",
+                        fontSize = 12.5.sp, color = mutColor(), textAlign = TextAlign.Center, lineHeight = 17.sp,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    ActChip("◉ Scan for watch") { onGo("add") }
+                }
+            } else {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(64.dp).background(Color(0xFF111111), RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("09", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text("30", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(name ?: "GTR Mini", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = txtColor())
+                            Spacer(Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(8.dp).background(AccentGreen, CircleShape))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (connected) "Connected" else state.name,
+                                    fontSize = 12.sp,
+                                    color = if (connected) AccentGreen else AccentOrange,
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                StatChip("Battery", if (batt > 0) "$batt%" else "—")
+                                StatChip("HR", hr?.toString() ?: "—")
+                                StatChip("Feats", if (mask > 0) "0x${mask.toString(16)}" else "—")
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        HomeAct("Find watch") {
+                            app.keepFit.sendAsync(Packets.findPhone(3))
+                            Toast.makeText(context, "Ringing watch…", Toast.LENGTH_SHORT).show()
+                        }
+                        HomeAct("Sync time") {
+                            val tz = java.util.TimeZone.getDefault()
+                            val off = tz.getOffset(System.currentTimeMillis()) / 3_600_000
+                            app.keepFit.sendAsync(Packets.timeSync(System.currentTimeMillis() / 1000, off))
+                            Toast.makeText(context, "Time synced", Toast.LENGTH_SHORT).show()
+                        }
+                        HomeAct("Reconnect") {
+                            app.settings.watchAddr.value?.let { app.keepFit.connect(it) }
+                            Toast.makeText(context, "Connecting…", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
 
-    fun ready(): Boolean = state == LinkState.READY
+// ───────────────────────── SPORT ─────────────────────────
 
-    Box(Modifier.fillMaxSize().background(pageBg)) {
-        // Soft yellow → blue header wash (Baseus) / muted dark wash
+@Composable
+private fun SportScreen(onOpenSport: (SportMode) -> Unit, onOpenRec: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        AppHeader("Sport", end = "🎯")
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("📈 ", fontSize = 14.sp)
+                    Text("This Week", fontWeight = FontWeight.SemiBold, color = txtColor(), modifier = Modifier.weight(1f))
+                    Text("Steps 54,320", fontSize = 12.sp, color = mutColor())
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth().height(90.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    WEEK_BARS.forEachIndexed { i, h ->
+                        val hi = i == 3
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onOpenRec() },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Bottom,
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height((h * 0.7f).dp)
+                                    .background(
+                                        if (hi) AccentOrange else AccentBlue.copy(alpha = 0.55f),
+                                        RoundedCornerShape(6.dp),
+                                    ),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(WEEK_DAYS[i], fontSize = 11.sp, color = mutColor())
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🏅 ", fontSize = 14.sp)
+                    Text("Exercise", fontWeight = FontWeight.SemiBold, color = txtColor(), modifier = Modifier.weight(1f))
+                    Text("${SPORT_MODES.size} modes", fontSize = 12.sp, color = mutColor())
+                }
+                Spacer(Modifier.height(12.dp))
+                SPORT_MODES.chunked(4).forEach { rowModes ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowModes.forEach { m ->
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(card2Color())
+                                    .border(1.dp, lineColor(), RoundedCornerShape(12.dp))
+                                    .clickable { onOpenSport(m) }
+                                    .padding(vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(m.emoji, fontSize = 20.sp)
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    m.name,
+                                    fontSize = 10.5.sp,
+                                    color = txtColor(),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        repeat(4 - rowModes.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🗂 ", fontSize = 14.sp)
+                    Text("Recent Records", fontWeight = FontWeight.SemiBold, color = txtColor())
+                }
+                Spacer(Modifier.height(8.dp))
+                defaultRecs().forEach { r ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onOpenRec() }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(36.dp).background(r.tint.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(r.emoji, fontSize = 16.sp) }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(r.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = txtColor())
+                            Text(r.when_, fontSize = 11.5.sp, color = mutColor())
+                        }
+                        Text(r.meta, fontSize = 11.sp, color = mutColor(), textAlign = TextAlign.End)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ───────────────────────── DEVICE ─────────────────────────
+
+@Composable
+private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
+    val state by app.keepFit.state.collectAsState()
+    val batt by app.keepFit.battery.collectAsState()
+    val addr by app.settings.watchAddr.collectAsState()
+    val name by app.settings.watchName.collectAsState()
+    var format24 by remember { mutableStateOf(true) }
+    var antiLost by remember { mutableStateOf(true) }
+    var shakePhoto by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        AppHeader("Device", end = "⋮")
+
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(56.dp).background(card2Color(), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { Text("⌚", fontSize = 28.sp) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name ?: "Aolon GTR Mini", fontWeight = FontWeight.Bold, color = txtColor())
+                    Text(addr ?: "Not paired", fontSize = 12.sp, color = mutColor())
+                    Text("FW 1.0.9 · ${state.name}", fontSize = 11.5.sp, color = mutColor())
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).border(1.5.dp, AccentGreen, CircleShape))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (batt > 0) "$batt%" else "—", fontSize = 12.5.sp, color = AccentGreen, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(AccentRed.copy(alpha = 0.15f))
+                        .clickable {
+                            app.keepFit.disconnect()
+                            app.settings.setWatchAddr("")
+                            app.settings.setWatchName(null)
+                            onGo("home-empty")
+                        }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                ) { Text("Unbind", fontSize = 12.sp, color = AccentRed, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+
+        SectionTitle("Display & Wake")
+        ListCard {
+            RowItem("✋", Color(0xFF22D3EE), "Raise to wake", onClick = { onGo("raise") })
+            RowItem("🔆", AccentBlue, "Screen light time")
+            RowItem("👆", AccentViolet, "Touch sensitivity")
+            RowItem("🕐", AccentAmber, "12 / 24-hour format", end = {
+                AppSwitch(format24) { format24 = it }
+            })
+        }
+
+        SectionTitle("Watch Face")
+        ListCard {
+            RowItem("🏪", AccentViolet, "Dial Market")
+            RowItem("🖼", Color(0xFFFF2D55), "Custom Wallpaper")
+        }
+
+        SectionTitle("Reminders & Alerts")
+        ListCard {
+            RowItem("⏰", AccentOrange, "Alarms")
+            RowItem("🪑", AccentBlue, "Sedentary reminder")
+            RowItem("💧", Color(0xFF22D3EE), "Drink-water & medicine")
+            RowItem("🌙", AccentViolet, "Do Not Disturb")
+            RowItem("🔔", Color(0xFFFF2D55), "App notifications", onClick = { onGo("notify") })
+        }
+
+        SectionTitle("Health & Tools")
+        ListCard {
+            RowItem("❤️", Color(0xFFFF2D55), "Auto heart-rate", onClick = { onGo("health") })
+            RowItem("📍", AccentGreen, "Find my watch", onClick = {
+                app.keepFit.sendAsync(Packets.findPhone(3))
+                Toast.makeText(context, "Ringing watch…", Toast.LENGTH_SHORT).show()
+            })
+            RowItem("📶", AccentBlue, "Anti-lost", end = { AppSwitch(antiLost) { antiLost = it } })
+            RowItem("🔋", AccentOrange, "Power saving")
+            RowItem("📳", AccentBlue, "Shake to take photo", end = {
+                AppSwitch(shakePhoto) { v ->
+                    shakePhoto = v
+                    Toast.makeText(
+                        context,
+                        if (v) "Shake → open Camera · volume inject shoots" else "Shake to take photo off",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            })
+            RowItem("🔄", AccentViolet, "Firmware update")
+        }
+
+        SectionTitle("Remote shutter")
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val a11yOn = isShutterServiceEnabled(context)
+                Text(
+                    if (a11yOn) "System camera: ON — watch button injects volume shutter"
+                    else "Enable accessibility so the watch can shoot the system camera",
+                    color = mutColor(), fontSize = 13.sp, lineHeight = 18.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActChip("Open camera") {
+                        val i = android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(i)
+                        app.keepFit.sendAsync(Packets.camera(true))
+                    }
+                    ActChip(if (a11yOn) "Accessibility ✓" else "Enable shutter") {
+                        openShutterAccessibilitySettings(context)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ───────────────────────── RAISE ─────────────────────────
+
+@Composable
+private fun RaiseScreen(onBack: () -> Unit) {
+    var lift by remember { mutableStateOf(true) }
+    var sens by remember { mutableIntStateOf(4) }
+    var light by remember { mutableIntStateOf(0) }
+    val lights = listOf("5s", "10s", "15s", "30s")
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader("Raise to wake", onBack = onBack)
+        ListCard {
+            RowItem("✋", Color(0xFF22D3EE), "Lift wrist to wake screen", end = { AppSwitch(lift) { lift = it } })
+        }
+        SectionTitle("Sensitivity")
+        ListCard {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Level $sens · ${sens * 20}% (default)",
+                    color = txtColor(), fontSize = 14.sp, modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                (1..5).forEach { n ->
+                    val on = sens == n
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (on) AccentAmber else card2Color())
+                            .clickable { sens = n }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "$n\n${n * 20}%",
+                            fontSize = 11.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (on) Color(0xFF16161A) else txtColor(),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        SectionTitle("Screen light time")
+        ListCard {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                lights.forEachIndexed { i, label ->
+                    val on = light == i
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (on) AccentAmber else card2Color())
+                            .clickable { light = i }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            fontSize = 13.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (on) Color(0xFF16161A) else txtColor(),
+                        )
+                    }
+                }
+            }
+        }
+        SectionTitle("Touch sensitivity")
+        ListCard {
+            RowItem("👆", AccentViolet, "Standard")
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ───────────────────────── ME ─────────────────────────
+
+@Composable
+private fun MeScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
+    val themeMode by app.settings.themeMode.collectAsState()
+    val context = LocalContext.current
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader("Me", end = "⚙️")
+
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Column {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(52.dp).background(AccentAmber, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Y", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color(0xFF16161A)) }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("yhcho", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = txtColor())
+                        Text("🎯 Daily goal 8,000 steps · 🔥 streak 12 days", fontSize = 12.sp, color = mutColor())
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    PStat("175", "cm"); PStat("68", "kg"); PStat("28", "age"); PStat("72", "stride cm")
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+
+        SectionTitle("Sync & Data")
+        ListCard {
+            RowItem("📈", AccentGreen, "Google Fit link")
+            RowItem("🧪", AccentViolet, "ECG / SpO₂ / Pressure")
+        }
+
+        SectionTitle("Extras from the catalog")
+        ListCard {
+            RowItem("🗣", AccentViolet, "AI assistant")
+        }
+
+        SectionTitle("Settings")
+        ListCard {
+            RowItem("🎨", AccentAmber, "Theme", end = {
+                Row(
+                    Modifier
+                        .background(card2Color(), RoundedCornerShape(8.dp))
+                        .padding(2.dp),
+                ) {
+                    listOf("dark" to "Dark", "light" to "Light").forEach { (mode, label) ->
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (themeMode == mode) AccentAmber else Color.Transparent)
+                                .clickable { app.settings.setThemeMode(mode) }
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                label,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (themeMode == mode) Color(0xFF16161A) else txtColor(),
+                            )
+                        }
+                    }
+                }
+            })
+            RowItem("🔔", Color(0xFFFF2D55), "Notifications", onClick = { onGo("notify") })
+            RowItem("📱", AccentBlue, "Health", onClick = { onGo("healthset") })
+        }
+
+        Spacer(Modifier.height(14.dp))
+        ListCard {
+            RowItem("ℹ️", Color(0xFFFF6B81), "About & version", onClick = {
+                Toast.makeText(context, "Smartwatch 1.1.4 (15)", Toast.LENGTH_SHORT).show()
+            })
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ───────────────────────── NOTIFY ─────────────────────────
+
+@Composable
+private fun NotifyScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader("Notifications", onBack = onBack)
+        Text(
+            "Push watch alerts from this phone",
+            fontSize = 13.sp, color = mutColor(),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+        )
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("WhatsApp", fontWeight = FontWeight.SemiBold, color = txtColor())
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "• Stickers → readable phrase\n• Photos / voice / video → readable phrase\n• Calls → watch accept / decline",
+                    fontSize = 13.5.sp, color = mutColor(), lineHeight = 19.sp,
+                )
+            }
+        }
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Service", fontWeight = FontWeight.SemiBold, color = txtColor())
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Notification access required — enable Smartwatch in system settings.",
+                    fontSize = 13.5.sp, color = mutColor(), lineHeight = 19.sp,
+                )
+                Spacer(Modifier.height(12.dp))
+                ActChip("Open settings") {
+                    val i = android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(i)
+                    Toast.makeText(context, "Enable Smartwatch access", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ───────────────────────── HEALTH SET ─────────────────────────
+
+@Composable
+private fun HealthSetScreen(onBack: () -> Unit) {
+    val order = remember { mutableStateListOf(*HEALTH_STAGES.map { it.first }.toTypedArray()) }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader("Health order", onBack = onBack)
+        Text(
+            "Swipe order on the Health page. First item is the default view.",
+            fontSize = 12.5.sp, color = mutColor(),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+        )
+        ListCard {
+            order.forEachIndexed { idx, key ->
+                val name = HEALTH_STAGES.first { it.first == key }.second
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${idx + 1}.", color = mutColor(), fontSize = 13.sp, modifier = Modifier.width(28.dp))
+                    Text(name, color = txtColor(), fontSize = 14.5.sp, modifier = Modifier.weight(1f))
+                    Text("↑", color = AccentBlue, fontSize = 16.sp, modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            if (idx > 0) {
+                                val t = order[idx - 1]
+                                order[idx - 1] = order[idx]
+                                order[idx] = t
+                            }
+                        }
+                        .padding(6.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("↓", color = AccentBlue, fontSize = 16.sp, modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            if (idx < order.lastIndex) {
+                                val t = order[idx + 1]
+                                order[idx + 1] = order[idx]
+                                order[idx] = t
+                            }
+                        }
+                        .padding(6.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(300.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(gradA, gradB, pageBg),
-                    ),
-                ),
-        )
+                .padding(horizontal = 18.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(AccentAmber)
+                .clickable { }
+                .padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text("Save order", fontWeight = FontWeight.SemiBold, color = Color(0xFF16161A)) }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ───────────────────────── HEALTH (h-scroll stages) ─────────────────────────
+
+@Composable
+private fun HealthScreen(app: SmartwatchApp) {
+    val hrOn by app.settings.hrEnabled.collectAsState()
+    val hr by app.keepFit.hrBpm.collectAsState()
+    val goal by app.settings.goal.collectAsState()
+    var stage by remember { mutableIntStateOf(0) }
+    var range by remember { mutableStateOf("Day") }
+    val ranges = listOf("Day", "Week", "Month")
+    val scroll = rememberScrollState()
+
+    Column(Modifier.fillMaxSize()) {
+        AppHeader("Health")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HEALTH_STAGES.forEachIndexed { i, (_, title, _) ->
+                val on = stage == i
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (on) AccentAmber else card2Color())
+                        .clickable { stage = i }
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        title,
+                        fontSize = 13.sp,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (on) Color(0xFF16161A) else txtColor(),
+                    )
+                }
+            }
+        }
 
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scroll)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Top bar: logo · bell · plus
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .shadow(4.dp, CircleShape)
-                        .background(AccentAmber, CircleShape)
-                        .border(2.dp, if (dark) Color(0xFF0A0A0C) else Color(0xFF16161A), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("S", fontWeight = FontWeight.Black, fontSize = 20.sp, color = Color(0xFF16161A))
-                }
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    Icons.Filled.Notifications,
-                    contentDescription = "Notifications",
-                    tint = txt,
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clickable { onOpenTab(2) },
-                )
-                Spacer(Modifier.width(20.dp))
-                Box(
-                    Modifier
-                        .size(36.dp)
-                        .background(if (dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.7f), CircleShape)
-                        .clickable { onOpenAdd() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("+", fontSize = 24.sp, fontWeight = FontWeight.Medium, color = txt)
-                }
-            }
-
-            // Device title — real name only when paired; never a fake name
-            val paired = addr != null
-            val displayName = watchName ?: if (paired) "Smartwatch" else null
-            Text(
-                text = when {
-                    state == LinkState.CONNECTING -> "Connecting…"
-                    state == LinkState.READY -> displayName ?: "Smartwatch"
-                    paired -> displayName ?: "Smartwatch"
-                    else -> "No device"
-                },
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-                color = txt,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
-            Text(
-                text = when {
-                    state == LinkState.READY -> "Connected · ready"
-                    state == LinkState.CONNECTING -> "Pairing, hold watch nearby"
-                    paired -> "Saved · tap Reconnect"
-                    else -> "Tap ＋ to scan for your smartwatch"
-                },
-                fontSize = 14.sp,
-                color = mut,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            // ── My Device ──
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("My Device", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = txt)
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .size(36.dp)
-                        .background(well, RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("▦", fontSize = 16.sp, color = mut)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-
-            if (!paired) {
-                // ── EMPTY: no fake device until pair ──
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardBg),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                ) {
-                    Column(
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ranges.forEach { r ->
+                    val on = range == r
+                    Box(
                         Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (on) AccentAmber else card2Color())
+                            .clickable { range = r }
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
                     ) {
-                        // Dashed watch outline
-                        Box(
-                            Modifier
-                                .size(72.dp)
-                                .border(2.dp, mut.copy(alpha = 0.55f), CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(36.dp)
-                                    .border(2.dp, mut.copy(alpha = 0.55f), RoundedCornerShape(8.dp)),
-                            )
-                        }
-                        Spacer(Modifier.height(14.dp))
                         Text(
-                            "No smartwatch paired",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = txt,
+                            r,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (on) Color(0xFF16161A) else txtColor(),
                         )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Make sure the watch is powered on and nearby,\nthen tap Scan to find it.",
-                            fontSize = 13.sp,
-                            color = mut,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 18.sp,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        ActChip("◉ Scan for watch") {
-                            onOpenAdd()
-                        }
-                    }
-                }
-            } else {
-                // ── PAIRED: real name · stats only here (no duplicate row) ──
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardBg),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                ) {
-                    Column(Modifier.padding(20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // Watch product image (app icon)
-                            Box(
-                                Modifier
-                                    .size(96.dp)
-                                    .background(well, RoundedCornerShape(20.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.watch_thumb),
-                                    contentDescription = "Watch",
-                                    modifier = Modifier.size(84.dp),
-                                    tint = Color.Unspecified,
-                                )
-                            }
-                            Spacer(Modifier.width(16.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    displayName ?: "Smartwatch",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = txt,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                // Link pill
-                                val linked = state == LinkState.READY
-                                Box(
-                                    Modifier
-                                        .background(
-                                            if (linked) Color(0xFF22C55E).copy(alpha = 0.15f)
-                                            else well,
-                                            RoundedCornerShape(999.dp),
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                                ) {
-                                    Text(
-                                        when (state) {
-                                            LinkState.READY -> "● Connected"
-                                            LinkState.CONNECTING -> "● Connecting…"
-                                            else -> "○ Disconnected"
-                                        },
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (linked) Color(0xFF4ADE80) else mut,
-                                    )
-                                }
-                                Spacer(Modifier.height(10.dp))
-                                // Stats ONLY beside the watch — never a second strip below
-                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    MiniStat("Battery", batt?.let { "$it%" } ?: "—")
-                                    MiniStat("HR", hr?.let { "$it" } ?: "—")
-                                    MiniStat("Feats", mask?.let { "0x${it.toString(16)}" } ?: "—")
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(16.dp))
-
-                        // Device actions row
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            DeviceAction("Find watch", Modifier.weight(1f)) {
-                                if (!ready()) { toast("Watch not connected yet"); return@DeviceAction }
-                                app.keepFit.sendAsync(Packets.findPhone(3))
-                                toast("Ringing watch…")
-                            }
-                            DeviceAction("Sync time", Modifier.weight(1f)) {
-                                if (!ready()) { toast("Watch not connected yet"); return@DeviceAction }
-                                val tz = java.util.TimeZone.getDefault()
-                                val h = tz.getOffset(System.currentTimeMillis()) / 3_600_000
-                                app.keepFit.sendAsync(Packets.timeSync(System.currentTimeMillis() / 1000, h))
-                                toast("Time synced")
-                            }
-                            DeviceAction("Reconnect", Modifier.weight(1f)) {
-                                when {
-                                    state == LinkState.CONNECTING -> toast("Already connecting…")
-                                    state == LinkState.READY -> toast("Already connected")
-                                    state == LinkState.CONNECTED -> toast("Handshaking…")
-                                    addr != null -> {
-                                        app.keepFit.connect(addr!!)
-                                        toast("Connecting to watch…")
-                                    }
-                                    else -> {
-                                        onOpenAdd()
-                                        toast("Scan for your watch")
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(32.dp))
+            when (HEALTH_STAGES[stage].first) {
+                "heart" -> HeartStage(app, hrOn, hr, goal)
+                "hrtest" -> HrTestStage(hr)
+                "sleep" -> SleepStage()
+                "spo2" -> Spo2Stage()
+                "data" -> DataStage(goal)
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun MiniStat(label: String, value: String) {
-    val dark = isSystemInDarkTheme()
-    val mut = if (dark) DarkTextMuted else TextMuted
-    val txt = if (dark) DarkTextPrimary else TextPrimary
-    Column {
-        Text(label, color = mut, fontSize = 11.sp)
-        Text(value, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = txt)
+private fun StageCard(title: String, children: @Composable Column.() -> Unit) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = cardColor()),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = txtColor(), fontSize = 15.sp)
+            Spacer(Modifier.height(10.dp))
+            children()
+        }
     }
 }
 
-// ───────────────────────── ADD DEVICE · satellite scan ─────────────────────────
+@Composable
+private fun MiniBars(heights: List<Float>, hiIndex: Int = -1) {
+    Row(
+        Modifier.fillMaxWidth().height(80.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        heights.forEachIndexed { i, h ->
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight(h.coerceIn(0.08f, 1f))
+                    .background(
+                        if (i == hiIndex) AccentOrange else AccentRed.copy(alpha = 0.65f),
+                        RoundedCornerShape(4.dp),
+                    ),
+            )
+        }
+    }
+}
 
 @Composable
+private fun StatRow(vararg pairs: Pair<String, String>) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        pairs.forEach { (v, l) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                Text(v, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = txtColor())
+                Text(l, fontSize = 11.sp, color = mutColor())
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeartStage(app: SmartwatchApp, hrOn: Boolean, hr: Int?, goal: Int) {
+    StageCard("Heart rate") {
+        Text(if (hrOn) "Continuous · every 1 min" else "Off", color = mutColor(), fontSize = 13.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(hr?.toString() ?: "—", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
+        Text("bpm live", fontSize = 12.sp, color = mutColor())
+        Spacer(Modifier.height(12.dp))
+        MiniBars(listOf(40f, 55f, 62f, 88f, 70f, 58f, 45f), hiIndex = 3)
+        Spacer(Modifier.height(12.dp))
+        StatRow("142" to "Max", "58" to "Min", "76" to "Avg", "62" to "Rest")
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActChip(if (hrOn) "HR ON" else "Enable HR") {
+                app.settings.setHrEnabled(!hrOn)
+                app.keepFit.sendAsync(Packets.autoHr(!hrOn, 1))
+            }
+            ActChip("Push goal") { app.keepFit.sendAsync(Packets.stepGoal(goal)) }
+        }
+    }
+}
+
+@Composable
+private fun HrTestStage(hr: Int?) {
+    var elapsed by remember { mutableIntStateOf(0) }
+    var measuring by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    StageCard("Heart rate test") {
+        Text(if (measuring) "Measuring…" else "Tap to start", color = mutColor(), fontSize = 13.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(hr?.let { "$it bpm" } ?: "— bpm", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = txtColor())
+        Text("Realtime HR (0x14/0x15)", fontSize = 12.sp, color = mutColor())
+        Spacer(Modifier.height(12.dp))
+        StatRow("—" to "Avg", "—" to "Max", "—" to "Min", "${elapsed}″" to "Elapsed")
+        Spacer(Modifier.height(12.dp))
+        ActChip(if (measuring) "Stop" else "Start test") {
+            measuring = !measuring
+            if (measuring) {
+                elapsed = 0
+                scope.launch {
+                    while (measuring) {
+                        delay(1000)
+                        if (measuring) elapsed++
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Auto measure schedule", fontSize = 12.sp, color = mutColor())
+    }
+}
+
+@Composable
+private fun SleepStage() {
+    StageCard("Sleep") {
+        Text("8:00", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
+        Text("total sleep", fontSize = 12.sp, color = mutColor())
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().height(28.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            listOf(2.3f to AccentBlue, 2.1f to AccentViolet, 0.6f to AccentOrange, 2.6f to AccentBlue)
+                .forEach { (h, c) ->
+                    Box(Modifier.weight(h).fillMaxHeight().background(c.copy(alpha = 0.85f), RoundedCornerShape(4.dp)))
+                }
+        }
+        Spacer(Modifier.height(12.dp))
+        StatRow("5:42" to "Deep", "2:18" to "Light", "8:00" to "Total", "0:35" to "Awake")
+    }
+}
+
+@Composable
+private fun Spo2Stage() {
+    StageCard("Blood oxygen") {
+        Text("97%", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
+        Text("Avg SpO₂", fontSize = 12.sp, color = mutColor())
+        Spacer(Modifier.height(12.dp))
+        MiniBars(listOf(70f, 75f, 80f, 92f, 85f, 88f, 78f), hiIndex = 3)
+        Spacer(Modifier.height(12.dp))
+        StatRow("97%" to "Avg SpO₂", "42" to "Avg fatigue")
+    }
+}
+
+@Composable
+private fun DataStage(goal: Int) {
+    StageCard("Data") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Today", fontWeight = FontWeight.SemiBold, color = txtColor(), modifier = Modifier.weight(1f))
+            Text("Share ↗", fontSize = 13.sp, color = AccentBlue)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("8,432", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
+        Text("Steps", fontSize = 12.sp, color = mutColor())
+        Spacer(Modifier.height(12.dp))
+        StatRow("5.8" to "km", "412" to "calories", "6.2" to "Sleep h", "72" to "Avg bpm")
+        Spacer(Modifier.height(8.dp))
+        Text("Goal $goal", fontSize = 12.sp, color = mutColor())
+    }
+}
+
+// ───────────────────────── RUN ─────────────────────────
+
+@Composable
+private fun RunScreen(
+    sport: SportMode,
+    running: Boolean,
+    paused: Boolean,
+    elapsed: Long,
+    avg: String, maxBpm: String, minBpm: String,
+    onRunningChange: (Boolean) -> Unit,
+    onPausedChange: (Boolean) -> Unit,
+    onTick: (Long, String, String, String) -> Unit,
+    onStop: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    var holdProgress by remember { mutableFloatStateOf(0f) }
+    var holding by remember { mutableStateOf(false) }
+
+    LaunchedEffect(running, paused) {
+        if (running && !paused) {
+            val t0 = System.currentTimeMillis() - elapsed * 1000
+            var baseMax = 0
+            var baseMin = 999
+            while (running && !paused) {
+                delay(250)
+                val e = (System.currentTimeMillis() - t0) / 1000
+                val bpm = (110 + sin(e / 3.0) * 8 + (e % 7)).toInt()
+                if (bpm > baseMax) baseMax = bpm
+                if (bpm < baseMin) baseMin = bpm
+                onTick(
+                    e,
+                    bpm.toString(),
+                    baseMax.toString(),
+                    if (baseMin < 999) baseMin.toString() else "—",
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(holding) {
+        if (holding) {
+            val t0 = System.currentTimeMillis()
+            while (holding) {
+                delay(30)
+                val p = (System.currentTimeMillis() - t0) / 1500f
+                holdProgress = p.coerceIn(0f, 1f)
+                if (p >= 1f) {
+                    holding = false
+                    holdProgress = 0f
+                    onRunningChange(false)
+                    Toast.makeText(context, "${sport.name} saved", Toast.LENGTH_SHORT).show()
+                    onStop()
+                    break
+                }
+            }
+        } else {
+            holdProgress = 0f
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        AppHeader(sport.name, onBack = onBack)
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(if (sport.outdoor) Color(0xFF1A2230) else Color(0xFF1E1A2E)),
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text("${sport.emoji} ${sport.name}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HeroStat("0.00", "km")
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HeroStat(avg, "Avg", Color(0xFFF87171))
+                        HeroStat(maxBpm, "Max", Color(0xFFF87171))
+                        HeroStat(minBpm, "Min", Color(0xFFF87171))
+                    }
+                    HeroStat("0", "kcal")
+                    HeroStat(fmtTime(elapsed), "time")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (!running) {
+                Box(
+                    Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(AccentOrange)
+                        .clickable { onRunningChange(true) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(Modifier.size(28.dp)) {
+                        val path = Path().apply {
+                            moveTo(size.width * 0.28f, size.height * 0.18f)
+                            lineTo(size.width * 0.82f, size.height * 0.5f)
+                            lineTo(size.width * 0.28f, size.height * 0.82f)
+                            close()
+                        }
+                        drawPath(path, color = Color.White)
+                    }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(AccentAmber)
+                                .clickable { onPausedChange(!paused) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (paused) {
+                                Canvas(Modifier.size(20.dp)) {
+                                    val path = Path().apply {
+                                        moveTo(size.width * 0.25f, size.height * 0.15f)
+                                        lineTo(size.width * 0.85f, size.height * 0.5f)
+                                        lineTo(size.width * 0.25f, size.height * 0.85f)
+                                        close()
+                                    }
+                                    drawPath(path, color = Color.White)
+                                }
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Box(Modifier.size(5.dp, 18.dp).background(Color.White, RoundedCornerShape(2.dp)))
+                                    Box(Modifier.size(5.dp, 18.dp).background(Color.White, RoundedCornerShape(2.dp)))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(if (paused) "Resume" else "Pause", fontSize = 11.sp, color = mutColor())
+                    }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.size(68.dp)) {
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.15f),
+                                    radius = size.minDimension / 2 - 4.dp.toPx(),
+                                    style = Stroke(width = 4.dp.toPx()),
+                                )
+                                if (holdProgress > 0f) {
+                                    drawArc(
+                                        color = Color.White,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * holdProgress,
+                                        useCenter = false,
+                                        style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+                                    )
+                                }
+                            }
+                            Box(
+                                Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEF4444))
+                                    .pointerInput(Unit) {
+                                        detectTapGestures(
+                                            onPress = {
+                                                holding = true
+                                                try {
+                                                    awaitPointerEventScope {
+                                                        while (true) awaitPointerEvent()
+                                                    }
+                                                } finally {
+                                                    if (holding && holdProgress < 1f) holding = false
+                                                }
+                                            },
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(Modifier.size(16.dp).background(Color.White, RoundedCornerShape(3.dp)))
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text("Hold to stop", fontSize = 11.sp, color = mutColor())
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        if (sport.outdoor) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .padding(horizontal = 14.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF1A2230)),
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawLine(Color(0xFF2A3548), Offset(0f, size.height * 0.35f), Offset(size.width, size.height * 0.35f), 14.dp.toPx())
+                    drawLine(Color(0xFF2A3548), Offset(0f, size.height * 0.7f), Offset(size.width, size.height * 0.7f), 12.dp.toPx())
+                    drawLine(Color(0xFF2A3548), Offset(size.width * 0.3f, 0f), Offset(size.width * 0.3f, size.height), 12.dp.toPx())
+                    drawLine(Color(0xFF2A3548), Offset(size.width * 0.7f, 0f), Offset(size.width * 0.7f, size.height), 12.dp.toPx())
+                    val path = Path().apply {
+                        moveTo(size.width * 0.08f, size.height * 0.8f)
+                        lineTo(size.width * 0.3f, size.height * 0.8f)
+                        lineTo(size.width * 0.3f, size.height * 0.3f)
+                        lineTo(size.width * 0.55f, size.height * 0.3f)
+                        lineTo(size.width * 0.7f, size.height * 0.5f)
+                        lineTo(size.width * 0.9f, size.height * 0.5f)
+                    }
+                    drawPath(path, Color(0xFFFF5A1F), style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round))
+                    drawCircle(Color(0xFF22C55E), 7.dp.toPx(), Offset(size.width * 0.08f, size.height * 0.8f))
+                    drawCircle(Color(0xFFFF5A1F), 7.dp.toPx(), Offset(size.width * 0.9f, size.height * 0.5f))
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) { Text("GPS route", fontSize = 11.sp, color = Color.White) }
+            }
+        } else {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+                    .padding(horizontal = 14.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF1E1A2E)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(sport.emoji, fontSize = 40.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("Indoor activity — GPS map not used", fontSize = 13.sp, color = Color(0xFF9AA0B4))
+                Text(sport.name, fontSize = 12.sp, color = Color(0xFF9AA0B4))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun HeroStat(v: String, l: String, c: Color = Color.White) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(v, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c)
+        Text(l, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+    }
+}
+
+// ───────────────────────── EXDETAIL ─────────────────────────
+
+@Composable
+private fun ExDetailScreen(title: String, outdoor: Boolean, elapsed: Long, avg: String, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader("Exercise details", onBack = onBack)
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF1A2230)),
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(
+                    if (outdoor) "Yesterday · 18:20 · Outdoor · 24°C" else "Yesterday · 18:20 · Indoor",
+                    fontSize = 12.sp, color = Color(0xFF9AA0B4),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HeroStat("5.24", "km")
+                    HeroStat(fmtTime(if (elapsed > 0) elapsed else 1930L), "time")
+                    HeroStat(if (avg != "—") avg else "168", "avg bpm", Color(0xFFF87171))
+                    HeroStat("298", "kcal")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        if (outdoor) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .padding(horizontal = 14.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF1A2230)),
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawLine(Color(0xFF2A3548), Offset(0f, size.height * 0.3f), Offset(size.width, size.height * 0.3f), 12.dp.toPx())
+                    drawLine(Color(0xFF2A3548), Offset(0f, size.height * 0.65f), Offset(size.width, size.height * 0.65f), 10.dp.toPx())
+                    val path = Path().apply {
+                        moveTo(size.width * 0.05f, size.height * 0.8f)
+                        lineTo(size.width * 0.25f, size.height * 0.8f)
+                        lineTo(size.width * 0.25f, size.height * 0.3f)
+                        lineTo(size.width * 0.5f, size.height * 0.3f)
+                        lineTo(size.width * 0.65f, size.height * 0.5f)
+                        lineTo(size.width * 0.92f, size.height * 0.5f)
+                    }
+                    drawPath(path, Color(0xFFFF5A1F), style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round))
+                    drawCircle(Color(0xFF22C55E), 6.dp.toPx(), Offset(size.width * 0.05f, size.height * 0.8f))
+                    drawCircle(Color(0xFFFF5A1F), 6.dp.toPx(), Offset(size.width * 0.92f, size.height * 0.5f))
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                ) { Text("5.24 km route", fontSize = 11.sp, color = Color.White) }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("⏱ Splits", fontWeight = FontWeight.SemiBold, color = txtColor())
+                Spacer(Modifier.height(10.dp))
+                val splits = listOf(
+                    "1 km" to (72 to "6:08"),
+                    "2 km" to (68 to "6:14"),
+                    "3 km" to (75 to "5:58"),
+                    "4 km" to (70 to "6:02"),
+                    "5 km" to (66 to "6:18"),
+                )
+                splits.forEach { (km, pair) ->
+                    val (w, tm) = pair
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(km, fontSize = 12.sp, color = mutColor(), modifier = Modifier.width(44.dp))
+                        Box(Modifier.weight(1f).height(10.dp).background(card2Color(), RoundedCornerShape(5.dp))) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(w / 100f)
+                                    .fillMaxHeight()
+                                    .background(AccentOrange, RoundedCornerShape(5.dp)),
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(tm, fontSize = 12.sp, color = txtColor(), modifier = Modifier.width(44.dp), textAlign = TextAlign.End)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("❤️ Heart rate", fontWeight = FontWeight.SemiBold, color = txtColor())
+                Spacer(Modifier.height(10.dp))
+                MiniBars(listOf(50f, 62f, 70f, 85f, 78f, 66f, 58f), hiIndex = 3)
+                Spacer(Modifier.height(10.dp))
+                StatRow("168" to "Max", "142" to "Min", "168" to "Avg")
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ─────────── reusable: AddDevice + helpers ───────────
+
 private fun AddDeviceScreen(app: SmartwatchApp, onBack: () -> Unit) {
     val found by app.keepFit.foundWatches.collectAsState()
     val scanning by app.keepFit.scanning.collectAsState()
@@ -668,6 +1909,7 @@ private fun AddDeviceScreen(app: SmartwatchApp, onBack: () -> Unit) {
     }
 }
 
+
 private fun toastPair(context: android.content.Context, name: String) {
     Toast.makeText(context, "Pairing $name…", Toast.LENGTH_SHORT).show()
 }
@@ -782,167 +2024,8 @@ private fun DeviceAction(label: String, modifier: Modifier = Modifier, onClick: 
 
 // ───────────────────────── HEALTH ─────────────────────────
 
-@Composable
-private fun HealthScreen(app: SmartwatchApp) {
-    val hrOn by app.settings.hrEnabled.collectAsState()
-    val hr by app.keepFit.hrBpm.collectAsState()
-    val goal by app.settings.goal.collectAsState()
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("Health", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = txtColor())
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cardColor())) {
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text("Heart rate", fontWeight = FontWeight.SemiBold, color = txtColor())
-                    Text(
-                        if (hrOn) "Continuous · every 1 min" else "Off",
-                        color = mutColor(), fontSize = 13.sp,
-                    )
-                }
-                Switch(
-                    checked = hrOn,
-                    onCheckedChange = { v ->
-                        app.settings.setHrEnabled(v)
-                        // JYouPro continuous: window 00:00–23:59, interval 1 min, duration byte fixed 1
-                        app.keepFit.sendAsync(Packets.autoHr(v, 1))
-                    },
-                )
-            }
-        }
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cardColor())) {
-            Column(Modifier.padding(16.dp)) {
-                Text("Live", color = mutColor(), fontSize = 13.sp)
-                Text(hr?.let { "$it bpm" } ?: "—", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = txtColor())
-            }
-        }
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cardColor())) {
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Step goal: $goal", color = txtColor())
-                ActChip("Push goal") { app.keepFit.sendAsync(Packets.stepGoal(goal)) }
-            }
-        }
-    }
-}
-
 // ───────────────────────── NOTIFY ─────────────────────────
 
-@Composable
-private fun NotifyScreen(app: SmartwatchApp) {
-    val context = LocalContext.current
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("Notifications", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = txtColor())
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cardColor())) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("WhatsApp", fontWeight = FontWeight.SemiBold, color = txtColor())
-                Text(
-                    "• Stickers → readable phrase\n" +
-                        "• Photos / voice / video → readable phrase\n" +
-                        "• Calls → watch accept / decline",
-                    color = mutColor(), fontSize = 14.sp, lineHeight = 20.sp,
-                )
-            }
-        }
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cardColor())) {
-            Column(Modifier.padding(16.dp)) {
-                Text("Service", fontWeight = FontWeight.SemiBold, color = txtColor())
-                Text(
-                    "Notification access required — enable Smartwatch in system settings.",
-                    color = mutColor(), fontSize = 14.sp,
-                )
-                Spacer(Modifier.height(8.dp))
-                ActChip("Open settings") {
-                    val i = android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(i)
-                    Toast.makeText(context, "Enable Smartwatch access", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-    }
-}
-
-// ───────────────────────── SETTINGS ─────────────────────────
-
-@Composable
-private fun SettingsScreen(app: SmartwatchApp, onOpenAdd: () -> Unit = {}) {
-    val state by app.keepFit.state.collectAsState()
-    val addr by app.settings.watchAddr.collectAsState()
-    val context = LocalContext.current
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = txtColor())
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cardColor())) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Device", fontWeight = FontWeight.SemiBold, color = txtColor())
-                Text(addr ?: "Not paired", color = mutColor())
-                Text("State: ${state.name}", color = mutColor(), fontSize = 13.sp)
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActChip("Scan") {
-                        when {
-                            addr != null -> {
-                                ScanForWatch(app)
-                                Toast.makeText(context, "Connecting to saved watch…", Toast.LENGTH_SHORT).show()
-                            }
-                            else -> onOpenAdd() // no device yet → satellite Add Device
-                        }
-                    }
-                    ActChip("Disconnect") {
-                        app.keepFit.disconnect()
-                        Toast.makeText(context, "Disconnected", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-        }
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cardColor())) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Remote shutter", fontWeight = FontWeight.SemiBold, color = txtColor())
-                val a11yOn = isShutterServiceEnabled(context)
-                Text(
-                    if (a11yOn) "System camera: ON — watch button injects volume shutter"
-                    else "Enable accessibility so the watch can shoot the system camera",
-                    color = mutColor(), fontSize = 13.sp, lineHeight = 18.sp,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActChip("Open camera") {
-                        val i = android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(i)
-                        app.keepFit.sendAsync(Packets.camera(true))
-                    }
-                    ActChip(if (a11yOn) "Accessibility ✓" else "Enable shutter") {
-                        openShutterAccessibilitySettings(context)
-                    }
-                }
-            }
-        }
-    }
-}
 
 private fun isShutterServiceEnabled(context: android.content.Context): Boolean {
     val flat = android.provider.Settings.Secure.getString(
