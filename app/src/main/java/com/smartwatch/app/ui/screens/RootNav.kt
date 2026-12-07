@@ -145,15 +145,19 @@ fun RootNav(app: SmartwatchApp) {
 
     Box(Modifier.fillMaxSize().background(if (dark) DarkBg0 else Bg0)) {
         Column(Modifier.fillMaxSize()) {
-            when (tab) {
-                0 -> HomeScreen(
-                    app,
-                    onOpenTab = { tab = it },
-                    onOpenAdd = { showAddDevice = true },
-                )
-                1 -> HealthScreen(app)
-                2 -> NotifyScreen(app)
-                3 -> SettingsScreen(app, onOpenAdd = { showAddDevice = true })
+            // weight(1f): screens use fillMaxSize — without this they eat the
+            // Column and squeeze NavigationBar to 0 px (stuck on Home, no tabs).
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (tab) {
+                    0 -> HomeScreen(
+                        app,
+                        onOpenTab = { tab = it },
+                        onOpenAdd = { showAddDevice = true },
+                    )
+                    1 -> HealthScreen(app)
+                    2 -> NotifyScreen(app)
+                    3 -> SettingsScreen(app, onOpenAdd = { showAddDevice = true })
+                }
             }
             NavigationBar(containerColor = if (dark) Color(0xFF0A0A10) else Color.White) {
                 tabs.forEachIndexed { i, t ->
