@@ -344,7 +344,7 @@ class KeepFitClient(private val context: Context) {
                 if (bpm in 30..220) {
                     _hrBpm.value = bpm
                     _hrMeasuring.value = true
-                    val ts = leU32(p, 1)
+                    val ts = leU32(p, 1).toLong() and 0xFFFFFFFFL
                     _hrHistory.value = (_hrHistory.value + (ts to bpm)).takeLast(500)
                 }
             }
