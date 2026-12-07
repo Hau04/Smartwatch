@@ -35,6 +35,7 @@ object Packets {
     const val OP_FIND_PHONE = 0x04
     const val OP_ANTILOST = 0x05
     const val OP_CAMERA = 0x07
+    const val OP_DEVICE_ACTION = 0x06
     const val OP_IDLE = 0x08
     const val OP_SLEEP = 0x09
     const val OP_BATTERY = 0x0B
@@ -139,8 +140,8 @@ object Packets {
     fun spo2(on: Boolean): ByteArray = pkt(OP_SPO2, if (on) 1 else 0)
 
     /**
-     * Call state → watch in-call UI.
-     * [state, p1, p2, p3] — state 0=idle/end, 1=incoming (empirically shows accept/decline).
+     * Call state ping. shortcut: only state=0 is safe — non-zero reboots GTR Mini,
+     * upgrade when classic-HFP/ConnectionService docs exist.
      */
     fun callState(state: Int, a: Int = 0, b: Int = 0, c: Int = 0): ByteArray =
         pkt(OP_CALL_STATE, state, a, b, c)

@@ -261,7 +261,43 @@ private fun SettingsScreen(app: SmartwatchApp) {
                 }
             }
         }
+        Card(colors = CardDefaults.cardColors(containerColor = com.smartwatch.app.ui.theme.Bg1)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Remote shutter", fontWeight = FontWeight.SemiBold)
+                val a11yOn = isShutterServiceEnabled(app)
+                Text(
+                    if (a11yOn) "System camera: ON — watch button injects volume shutter"
+                    else "Enable accessibility so the watch can shoot the system camera",
+                    color = com.smartwatch.app.ui.theme.TextMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActChip("Open camera") {
+                        val i = android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        app.startActivity(i)
+                        app.keepFit.sendAsync(Packets.camera(true))
+                    }
+                    ActChip(if (a11yOn) "Accessibility ✓" else "Enable shutter") {
+                        val i = android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        app.startActivity(i)
+                    }
+                }
+            }
+        }
     }
+}
+
+private fun isShutterServiceEnabled(context: android.content.Context): Boolean {
+    val flat = android.provider.Settings.Secure.getString(
+        context.contentResolver,
+        android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+    ) ?: return false
+    val pkg = context.packageName
+    val cls = "$pkg/com.smartwatch.app.camera.CameraShutterService"
+    return flat.split(':').any { it.equals(cls, ignoreCase = true) || it.startsWith("$pkg/") && it.contains("CameraShutterService") }
 }
 
 // Scan placeholder — real BLE scan wired in ScanViewModel next PR

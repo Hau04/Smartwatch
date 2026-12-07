@@ -25,10 +25,6 @@ class WatchNotifyListener : NotificationListenerService() {
     private var lastKey = ""
     private var lastAt = 0L
 
-    override fun onListenerConnected() {
-        // replay active calls so a reconnect mid-call still shows UI
-    }
-
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
         val pkg = sbn.packageName ?: return
@@ -67,7 +63,7 @@ class WatchNotifyListener : NotificationListenerService() {
             return
         }
 
-        val mapped = NotifyMapper.map(pkg, title, text, category) ?: return
+        val mapped = NotifyMapper.map(pkg, title, text, category)
         val key = "$pkg|${mapped.user}|${mapped.text}"
         val now = System.currentTimeMillis()
         if (key == lastKey && now - lastAt < 20_000) return

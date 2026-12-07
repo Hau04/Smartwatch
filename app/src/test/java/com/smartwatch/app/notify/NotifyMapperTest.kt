@@ -1,7 +1,6 @@
 package com.smartwatch.app.notify
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class NotifyMapperTest {
@@ -29,15 +28,14 @@ class NotifyMapperTest {
             category = "call",
         )
         org.junit.Assert.assertNotNull("VoIP must still reach the watch as type 0", m)
-        assertEquals(0, m!!.type) // NOTIFY_PHONE
+        assertEquals(0, m.type) // NOTIFY_PHONE
         assertTrue(NotifyMapper.isVoipCall("com.whatsapp", "Alice", "Incoming video call", "call"))
     }
 
     @Test
     fun whatsappTextMessageMapsToType7() {
         val m = NotifyMapper.map("com.whatsapp", "Alice", "hello", null)
-        assertNotNull(m)
-        assertEquals(7, m!!.type)
+        assertEquals(7, m.type)
         assertEquals("Alice", m.user)
         assertEquals("hello", m.text)
     }
@@ -45,8 +43,7 @@ class NotifyMapperTest {
     @Test
     fun stickerNotificationMapsWithReadableBody() {
         val m = NotifyMapper.map("com.whatsapp", "Bob", "Sticker", null)
-        assertNotNull(m)
-        assertEquals("sent a sticker", m!!.text)
+        assertEquals("sent a sticker", m.text)
         assertEquals(7, m.type)
     }
 

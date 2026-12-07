@@ -16,9 +16,6 @@ class SettingsRepo(context: Context) {
     private val _goal = MutableStateFlow(prefs.getInt("goal", 8000))
     val goal: StateFlow<Int> = _goal
 
-    private val _autoConnect = MutableStateFlow(prefs.getBoolean("auto_connect", true))
-    val autoConnect: StateFlow<Boolean> = _autoConnect
-
     private val _watchAddr = MutableStateFlow(prefs.getString("watch_addr", null))
     val watchAddr: StateFlow<String?> = _watchAddr
 

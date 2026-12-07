@@ -53,6 +53,10 @@ class KeepFitClient(private val context: Context) {
     private val _featureMask = MutableStateFlow<Long?>(null)
     val featureMask: StateFlow<Long?> = _featureMask.asStateFlow()
 
+    /** Watch → phone device-actions (opcode 0x06, byte1 = action int). */
+    private val _deviceActions = MutableSharedFlow<Int>(extraBufferCapacity = 16)
+    val deviceActions: SharedFlow<Int> = _deviceActions.asSharedFlow()
+
     private var lastPing = 0L
     private var keepaliveJob: kotlinx.coroutines.Job? = null
 
@@ -109,6 +113,10 @@ class KeepFitClient(private val context: Context) {
         _packets.tryEmit(p)
         when {
             p.isEmpty() -> Unit
+            p[0] == Packets.OP_DEVICE_ACTION.toByte() && p.size > 1 -> {
+                val action = p[1].toInt() and 0xFF
+                _deviceActions.tryEmit(action)
+            }
             p[0] == Packets.OP_PING.toByte() -> {
                 lastPing = System.currentTimeMillis()
                 scope.launch {
@@ -187,16 +195,6 @@ class KeepFitClient(private val context: Context) {
         scope.launch { send(data) }
     }
 
-    /** Fire-and-forget with small gap — used by feature toggles. */
-    fun sendAll(vararg packets: ByteArray) {
-        scope.launch {
-            for (p in packets) {
-                send(p)
-                delay(120)
-            }
-        }
-    }
-
     @SuppressLint("MissingPermission")
     fun connect(address: String) {
         if (_state.value != LinkState.DISCONNECTED) return
@@ -222,6 +220,4 @@ class KeepFitClient(private val context: Context) {
         txChar = null
         _state.value = LinkState.DISCONNECTED
     }
-
-    fun queryBattery() = sendAsync(Packets.battery())
 }

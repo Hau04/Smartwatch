@@ -71,24 +71,19 @@ object NotifyMapper {
 
     private val callCategory = "call"
 
-    /**
-     * @return null when this notification is a call and must go through CallBridge.
-     */
     fun map(
         pkg: String,
         title: String,
         text: String,
         category: String? = null,
         isWhatsApp: Boolean = pkg.startsWith("com.whatsapp"),
-    ): Mapped? {
+    ): Mapped {
         if (isVoipCall(pkg, title, text, category)) {
-            // Fallback if caller didn't handle VoIP first: PHONE type, not dropped.
-            val type = Packets.NOTIFY_PHONE
             val user = fitTitle(title.trim().ifEmpty { pkg.substringAfterLast('.') })
             val body = fitBody(
                 if (text.contains("call", ignoreCase = true)) text else "Incoming call"
             )
-            return Mapped(type, user, body)
+            return Mapped(Packets.NOTIFY_PHONE, user, body)
         }
 
         val type = pkgType[pkg] ?: guessType(pkg)
