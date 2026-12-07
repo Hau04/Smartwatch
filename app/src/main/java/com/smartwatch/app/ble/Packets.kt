@@ -29,6 +29,14 @@ object Packets {
         ((v shr 24) and 0xFF).toByte(),
     )
 
+    /** Same as u32le but as Int payload bytes for pkt(...). */
+    fun u32leInts(v: Int): IntArray = intArrayOf(
+        v and 0xFF,
+        (v shr 8) and 0xFF,
+        (v shr 16) and 0xFF,
+        (v shr 24) and 0xFF,
+    )
+
     // ---- opcodes ----
     const val OP_TIME = 0x01
     const val OP_PROFILE = 0x02
@@ -92,7 +100,7 @@ object Packets {
 
     fun timeSync(epochUtc: Long, tzHours: Int): ByteArray {
         val e = epochUtc.toInt()
-        return pkt(OP_TIME, *u32le(e), tzHours)
+        return pkt(OP_TIME, *u32leInts(e), tzHours)
     }
 
     fun autoHr(enable: Boolean, intervalMin: Int = 60): ByteArray =
@@ -104,7 +112,7 @@ object Packets {
     fun hrZone(enable: Boolean, low: Int, high: Int): ByteArray =
         pkt(OP_HR_ZONE, if (enable) 1 else 0, low, high)
 
-    fun stepGoal(steps: Int): ByteArray = pkt(OP_GOAL, *u32le(steps))
+    fun stepGoal(steps: Int): ByteArray = pkt(OP_GOAL, *u32leInts(steps))
 
     fun hourFormat(hour24: Boolean): ByteArray = pkt(OP_HOUR_FMT, if (hour24) 1 else 0)
 

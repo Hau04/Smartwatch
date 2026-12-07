@@ -4,6 +4,7 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.smartwatch.app.SmartwatchApp
+import com.smartwatch.app.ble.Packets
 import com.smartwatch.app.call.CallBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

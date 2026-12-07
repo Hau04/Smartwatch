@@ -28,7 +28,7 @@ class CellularCallMonitor(private val app: SmartwatchApp) {
         ) return
         val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
         if (Build.VERSION.SDK_INT >= 31) {
-            val cb = object : TelephonyCallback, TelephonyCallback.CallStateListener {
+            val cb = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
                 override fun onCallStateChanged(state: Int) {
                     app.callBridge.onCellularState(state)
                 }
