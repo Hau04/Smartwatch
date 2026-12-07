@@ -158,24 +158,70 @@ class KeepFitClient(private val context: Context) {
 
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-            if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                _state.value = LinkState.DISCONNECTED
-                keepaliveJob?.cancel()
-                txChar = null
-                gatt = null
+            when (newState) {
+                BluetoothGatt.STATE_CONNECTED -> {
+                    // MUST discover services — without this the handshake never runs
+                    // and the watch drops the link (~16 s, HCI 0x16).
+                    try {
+                        g.requestMtu(64) // 20-byte KeepFit frames need MTU ≥ 23; 64 is safe
+                    } catch (_: Exception) {
+                    }
+                    g.discoverServices()
+                }
+                BluetoothGatt.STATE_DISCONNECTED -> {
+                    _state.value = LinkState.DISCONNECTED
+                    keepaliveJob?.cancel()
+                    txChar = null
+                    try {
+                        g.close()
+                    } catch (_: Exception) {
+                    }
+                    if (gatt === g) gatt = null
+                }
             }
         }
 
+        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+            // MTU result is informational; service discovery already started
+        }
+
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-            if (status != BluetoothGatt.GATT_SUCCESS) return
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                _state.value = LinkState.DISCONNECTED
+                try {
+                    g.disconnect()
+                } catch (_: Exception) {
+                }
+                return
+            }
             val service = g.getService(UUID.fromString(Packets.SERVICE))
             txChar = service?.getCharacteristic(UUID.fromString(Packets.TX))
             val rx = service?.getCharacteristic(UUID.fromString(Packets.RX))
             if (txChar == null || rx == null) {
+                // KeepFit service missing — tear down so UI can retry cleanly
                 _state.value = LinkState.DISCONNECTED
+                try {
+                    g.disconnect()
+                } catch (_: Exception) {
+                }
                 return
             }
             g.setCharacteristicNotification(rx, true)
+            // Write CCCD 0x2902 = 0x0001 (notify) so the watch actually sends RX
+            try {
+                val cccd = rx.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
+                if (cccd != null) {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        g.writeDescriptor(cccd, byteArrayOf(0x01, 0x00))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        cccd.value = byteArrayOf(0x01, 0x00)
+                        @Suppress("DEPRECATION")
+                        g.writeDescriptor(cccd)
+                    }
+                }
+            } catch (_: Exception) {
+            }
             _state.value = LinkState.CONNECTED
             scope.launch {
                 // handshake first, then start keepalive
@@ -295,6 +341,12 @@ class KeepFitClient(private val context: Context) {
     fun connect(address: String) {
         if (_state.value != LinkState.DISCONNECTED) return
         _state.value = LinkState.CONNECTING
+        // Drop any stale GATT from a previous attempt before opening a new one
+        try {
+            gatt?.close()
+        } catch (_: Exception) {
+        }
+        gatt = null
         val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         val adapter = bm.adapter ?: run {
             _state.value = LinkState.DISCONNECTED
