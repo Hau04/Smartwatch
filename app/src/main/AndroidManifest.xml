@@ -41,13 +41,16 @@
             </intent-filter>
         </service>
 
+        <!-- Fully-qualified name: some OEM launchers/settings omit relative .camera.* services -->
         <service
-            android:name=".camera.CameraShutterService"
+            android:name="com.smartwatch.app.camera.CameraShutterService"
             android:exported="true"
             android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:stopWithTask="false">
             <intent-filter>
                 <action android:name="android.service.accessibility.AccessibilityService" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <meta-data
                 android:name="android.accessibilityservice"

@@ -936,9 +936,7 @@ private fun SettingsScreen(app: SmartwatchApp, onOpenAdd: () -> Unit = {}) {
                         app.keepFit.sendAsync(Packets.camera(true))
                     }
                     ActChip(if (a11yOn) "Accessibility ✓" else "Enable shutter") {
-                        val i = android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(i)
+                        openShutterAccessibilitySettings(context)
                     }
                 }
             }
@@ -955,6 +953,47 @@ private fun isShutterServiceEnabled(context: android.content.Context): Boolean {
     return flat.split(':').any {
         it.startsWith("$pkg/") && it.contains("CameraShutterService")
     }
+}
+
+/**
+ * Open Accessibility so the shutter service is visible/enableable.
+ * Order: service detail page (API 30+) → general Accessibility → app details → Settings.
+ * Some OEMs hide downloaded services deep in the tree; detail page jumps straight to it.
+ */
+private fun openShutterAccessibilitySettings(context: android.content.Context) {
+    val comp = android.content.ComponentName(
+        context.packageName,
+        "com.smartwatch.app.camera.CameraShutterService",
+    )
+    val attempts = buildList {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            add(
+                android.content.Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").apply {
+                    putExtra(":settings:fragment_args_key", comp.flattenToString())
+                    putExtra(
+                        "android.provider.extra.EXTRA_COMPONENT_NAME",
+                        comp.flattenToString(),
+                    )
+                }
+            )
+        }
+        add(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        add(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
+    }
+    for (i in attempts) {
+        try {
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(i)
+            return
+        } catch (_: Exception) {
+            /* try next */
+        }
+    }
+    android.widget.Toast.makeText(
+        context,
+        "Open Settings → Accessibility → Downloaded apps → Smartwatch",
+        android.widget.Toast.LENGTH_LONG,
+    ).show()
 }
 
 private fun ScanForWatch(app: SmartwatchApp) {
