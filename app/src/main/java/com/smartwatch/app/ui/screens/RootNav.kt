@@ -678,7 +678,7 @@ private fun SatelliteRadar(foundCount: Int, dark: Boolean, modifier: Modifier = 
     val angle by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(2400, LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
         label = "sweep",
     )
 
