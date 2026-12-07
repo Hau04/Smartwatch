@@ -38,6 +38,15 @@ class KeepFitClient(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeMutex = Mutex()
 
+    /** File log — Honor encrypts logcat (HKS), so callbacks are traced to disk. */
+    private fun log(msg: String) {
+        try {
+            val f = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "keepfit.log")
+            f.appendText("${System.currentTimeMillis()} $msg\n")
+        } catch (_: Exception) {
+        }
+    }
+
     private var gatt: BluetoothGatt? = null
     private var txChar: BluetoothGattCharacteristic? = null
 
@@ -158,15 +167,18 @@ class KeepFitClient(private val context: Context) {
 
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            log("connState status=$status newState=$newState")
             when (newState) {
                 BluetoothGatt.STATE_CONNECTED -> {
-                    // MUST discover services — without this the handshake never runs
-                    // and the watch drops the link (~16 s, HCI 0x16).
-                    try {
-                        g.requestMtu(64) // 20-byte KeepFit frames need MTU ≥ 23; 64 is safe
-                    } catch (_: Exception) {
+                    // 20-byte frames fit default MTU 23 — do NOT requestMtu (stalls GATT queue).
+                    // MUST discover services or handshake never runs and watch drops ~16 s.
+                    val ok = try {
+                        g.discoverServices()
+                    } catch (e: Exception) {
+                        log("discoverServices threw: $e")
+                        false
                     }
-                    g.discoverServices()
+                    log("discoverServices -> $ok")
                 }
                 BluetoothGatt.STATE_DISCONNECTED -> {
                     _state.value = LinkState.DISCONNECTED
@@ -181,11 +193,8 @@ class KeepFitClient(private val context: Context) {
             }
         }
 
-        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
-            // MTU result is informational; service discovery already started
-        }
-
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+            log("servicesDiscovered status=$status")
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 _state.value = LinkState.DISCONNECTED
                 try {
@@ -195,10 +204,12 @@ class KeepFitClient(private val context: Context) {
                 return
             }
             val service = g.getService(UUID.fromString(Packets.SERVICE))
+            val all = g.services?.joinToString(",") { it.uuid.toString().substringBefore('-') } ?: ""
+            log("services=[$all] keepFit=${service != null}")
             txChar = service?.getCharacteristic(UUID.fromString(Packets.TX))
             val rx = service?.getCharacteristic(UUID.fromString(Packets.RX))
             if (txChar == null || rx == null) {
-                // KeepFit service missing — tear down so UI can retry cleanly
+                log("KEEPFIT SERVICE MISSING — disconnect")
                 _state.value = LinkState.DISCONNECTED
                 try {
                     g.disconnect()
@@ -206,10 +217,17 @@ class KeepFitClient(private val context: Context) {
                 }
                 return
             }
-            g.setCharacteristicNotification(rx, true)
-            // Write CCCD 0x2902 = 0x0001 (notify) so the watch actually sends RX
+            val notif = try {
+                g.setCharacteristicNotification(rx, true)
+            } catch (e: Exception) {
+                log("setNotification threw: $e")
+                false
+            }
+            log("setNotification=$notif")
+            // CCCD 0x2902 = notify
             try {
                 val cccd = rx.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
+                log("cccd=${cccd != null}")
                 if (cccd != null) {
                     if (Build.VERSION.SDK_INT >= 33) {
                         g.writeDescriptor(cccd, byteArrayOf(0x01, 0x00))
@@ -220,19 +238,28 @@ class KeepFitClient(private val context: Context) {
                         g.writeDescriptor(cccd)
                     }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                log("cccd write threw: $e")
             }
             _state.value = LinkState.CONNECTED
             scope.launch {
-                // handshake first, then start keepalive
+                log("handshake appId…")
                 send(Packets.appId())
                 delay(400)
                 _state.value = LinkState.READY
+                log("READY")
                 startKeepalive()
-                // seed queries
                 send(Packets.battery())
                 send(Packets.featureBits())
             }
+        }
+
+        override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattCharacteristic.Descriptor, status: Int) {
+            log("descWrite ${descriptor.uuid} status=$status")
+        }
+
+        override fun onCharacteristicWrite(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
+            log("charWrite ${characteristic.uuid} status=$status")
         }
 
         override fun onCharacteristicChanged(
@@ -252,6 +279,7 @@ class KeepFitClient(private val context: Context) {
 
     private fun handleRx(value: ByteArray) {
         val p = value.copyOf()
+        log("rx op=0x${if (p.isNotEmpty()) Integer.toHexString(p[0].toInt() and 0xFF) else "??"} len=${p.size}")
         _packets.tryEmit(p)
         when {
             p.isEmpty() -> Unit
@@ -353,6 +381,7 @@ class KeepFitClient(private val context: Context) {
             return
         }
         val device: BluetoothDevice = adapter.getRemoteDevice(address)
+        log("connectGatt $address")
         gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
     }
 
