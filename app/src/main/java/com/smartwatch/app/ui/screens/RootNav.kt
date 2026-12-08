@@ -1497,7 +1497,8 @@ private fun HeartStage(app: SmartwatchApp, hrOn: Boolean, hr: Int?, goal: Int) {
 @Composable
 private fun HrTestStage(app: SmartwatchApp, hr: Int?) {
     var elapsed by remember { mutableIntStateOf(0) }
-    var measuring by remember { mutableStateOf(false) }
+    // Shared with watch: 0x14 bpm / 0x15 close / bpm=0 end all clear this
+    val measuring = app.keepFit.hrMeasuring.collectAsState().value
     val scope = rememberCoroutineScope()
     val hist = app.keepFit.hrHistory.collectAsState().value
     val (hAvg, hMax, hMin) = remember(hist) {
@@ -1508,6 +1509,16 @@ private fun HrTestStage(app: SmartwatchApp, hr: Int?) {
             hist.minOf { it.second }.toString(),
         )
     }
+    // Elapsed timer follows watch-side measuring (stops when test completes)
+    LaunchedEffect(measuring) {
+        if (measuring) {
+            elapsed = 0
+            while (measuring) {
+                delay(1000)
+                if (measuring) elapsed++
+            }
+        }
+    }
     StageCard("Heart rate test") {
         Text(if (measuring) "Measuring…" else "Tap to start", color = mutColor(), fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
@@ -1517,17 +1528,19 @@ private fun HrTestStage(app: SmartwatchApp, hr: Int?) {
         StatRow(hAvg to "Avg", hMax to "Max", hMin to "Min", "${elapsed}″" to "Elapsed")
         Spacer(Modifier.height(12.dp))
         ActChip(if (measuring) "Stop" else "Start test") {
-            measuring = !measuring
-            if (measuring) {
+            if (!measuring) {
                 elapsed = 0
-                // JYouPro: live measure 0x14 + auto-HR schedule 0x19
-                app.keepFit.sendAsync(Packets.hrLive(true))
-                app.keepFit.sendAsync(Packets.autoHr(true, 1))
+                // Close any stuck page first, then open — retries if watch was busy
                 scope.launch {
-                    while (measuring) {
-                        delay(1000)
-                        if (measuring) elapsed++
+                    app.keepFit.send(Packets.hrLive(false))
+                    delay(120)
+                    app.keepFit.send(Packets.hrLive(true))
+                    delay(400)
+                    // If watch never acked (no 0x14 yet), poke again
+                    if (!app.keepFit.hrMeasuring.value) {
+                        app.keepFit.send(Packets.hrLive(true))
                     }
+                    app.keepFit.send(Packets.autoHr(true, 1))
                 }
             } else {
                 app.keepFit.sendAsync(Packets.hrLive(false))

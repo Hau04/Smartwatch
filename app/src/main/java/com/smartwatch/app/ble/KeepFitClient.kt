@@ -98,6 +98,8 @@ class KeepFitClient(private val context: Context) {
     val sportHistory: StateFlow<List<Triple<Long, Int, Int>>> = _sportHistory.asStateFlow()
     private val _hrMeasuring = MutableStateFlow(false)
     val hrMeasuring: StateFlow<Boolean> = _hrMeasuring.asStateFlow()
+    /** ms epoch of last valid 0x14 bpm — watchdog clears measuring if stream dies. */
+    @Volatile private var lastHrSampleAt = 0L
 
     /** Watch → phone device-actions (opcode 0x06, byte1 = action int). */
     private val _deviceActions = MutableSharedFlow<Int>(extraBufferCapacity = 16)
@@ -291,18 +293,18 @@ class KeepFitClient(private val context: Context) {
                 send(Packets.featureBits())
                 // Pull watch-side records (JYouPro getDataByDay / getCurSportData)
                 send(Packets.curSport())
-                // Reset sleep tallies BEFORE pull so 0x11 rows land on zero
+                // Defer history pull: 28 day-cmds right after READY make the watch
+                // drop the first 0x14 (HR test Start appeared dead until SpO2 "woke" it).
+                kotlinx.coroutines.delay(2500)
                 _sleepDeep.value = 0
                 _sleepLight.value = 0
                 _sleepAwake.value = 0
-                // Full history pull (vendor getDataByDay / offline):
-                // 0x10 → steps+sleep · 0x16 HR · 0x40 SpO2 · 0x25 multi-sport
                 for (d in 0..6) {
                     send(Packets.requestDay("activity", d)) // 0x10: step-mins + 0x11 sleep
                     send(Packets.requestDay("hr", d))
                     send(Packets.requestDay("spo2", d))
                     send(Packets.requestDay("sport", d))
-                    kotlinx.coroutines.delay(80) // pace watch — 4 ops/day
+                    kotlinx.coroutines.delay(120)
                 }
             }
         }
@@ -358,16 +360,22 @@ class KeepFitClient(private val context: Context) {
                 _featureMask.value = mask
             }
             p[0] == Packets.OP_HR_LIVE_ON.toByte() && p.size >= 6 -> {
-                // LE-u32 ts @1..4, bpm @5
+                // LE-u32 ts @1..4, bpm @5 — bpm=0 = watch measure finished
                 val bpm = p[5].toInt() and 0xFF
                 if (bpm in 30..220) {
                     _hrBpm.value = bpm
                     _hrMeasuring.value = true
+                    lastHrSampleAt = System.currentTimeMillis()
                     val ts = leU32(p, 1).toLong() and 0xFFFFFFFFL
                     _hrHistory.value = (_hrHistory.value + (ts to bpm)).takeLast(500)
+                } else if (bpm == 0) {
+                    // watch-side HR test completed (final 0x14 with empty reading)
+                    _hrMeasuring.value = false
+                    _hrBpm.value = null
                 }
             }
             p[0] == Packets.OP_HR_LIVE_OFF.toByte() -> {
+                // 0x15 close ack (ours or watch auto-close)
                 _hrMeasuring.value = false
             }
             // getCurSportData response: ts u32le @1, steps u32le @5, distance cm u32le @9, kcal u16 @13 (layout from onGetCurSportData)
@@ -614,7 +622,15 @@ class KeepFitClient(private val context: Context) {
         keepaliveJob?.cancel()
         keepaliveJob = scope.launch {
             while (true) {
-                delay(30_000)
+                delay(2_000)
+                // HR measure watchdog: watch finished / stream died without 0x15
+                if (_hrMeasuring.value &&
+                    lastHrSampleAt > 0 &&
+                    System.currentTimeMillis() - lastHrSampleAt > 12_000
+                ) {
+                    _hrMeasuring.value = false
+                }
+                delay(28_000)
                 try {
                     // if watch silent >75s, force re-handshake
                     if (System.currentTimeMillis() - lastPing > 75_000) {
