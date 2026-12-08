@@ -266,27 +266,44 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
 
     /** Phone rings so the user can find it (watch sent action 1). */
     private fun ringFindPhoneAlarm() {
+        // Stage logs: outer catch used to swallow the cause ("ringFindPhoneAlarm failed").
+        Log.i("DeviceAction", "findPhone ring start")
         try {
             val vibrator = app.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             if (vibrator != null && vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
+                    // Repeating pattern so a single missed pulse is still obvious.
                     vibrator.vibrate(
-                        android.os.VibrationEffect.createOneShot(
-                            800,
-                            android.os.VibrationEffect.DEFAULT_AMPLITUDE,
+                        android.os.VibrationEffect.createWaveform(
+                            longArrayOf(0, 400, 300, 400, 300, 400),
+                            intArrayOf(0, 255, 0, 255, 0, 255),
+                            -1,
                         ),
                     )
                 } else {
                     @Suppress("DEPRECATION")
-                    vibrator.vibrate(800)
+                    vibrator.vibrate(longArrayOf(0, 400, 300, 400, 300, 400), -1)
                 }
+                Log.i("DeviceAction", "findPhone vibrate ok")
+            } else {
+                Log.w("DeviceAction", "findPhone no vibrator")
             }
+        } catch (e: Throwable) {
+            Log.w("DeviceAction", "findPhone vibrate failed: $e")
+        }
+        try {
             stopFindAlarm()
             val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val prev = am.getStreamVolume(AudioManager.STREAM_ALARM)
-            am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
-            val mp = MediaPlayer()
+            var prev = AudioManager.STREAM_ALARM.let { am.getStreamVolume(it) }
             try {
+                am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+            } catch (e: Throwable) {
+                Log.w("DeviceAction", "findPhone setVolume failed: $e")
+            }
+            // Primary: looping MediaPlayer on alarm stream (loud, persistent).
+            var played = false
+            try {
+                val mp = MediaPlayer()
                 mp.setAudioAttributes(
                     android.media.AudioAttributes.Builder()
                         .setUsage(android.media.AudioAttributes.USAGE_ALARM)
@@ -311,16 +328,49 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
                 }
                 findAlarmStop = stop
                 Handler(Looper.getMainLooper()).postDelayed(stop, 10_000)
+                played = true
+                Log.i("DeviceAction", "findPhone mediaplayer ok")
             } catch (e: Throwable) {
-                Log.w("DeviceAction", "ring alarm failed: $e")
+                Log.w("DeviceAction", "findPhone mediaplayer failed: $e")
                 try {
-                    mp.release()
+                    findAlarmPlayer?.release()
                 } catch (_: Throwable) {
                 }
-                am.setStreamVolume(AudioManager.STREAM_ALARM, prev, 0)
+                findAlarmPlayer = null
             }
-        } catch (_: Throwable) {
-            Log.w("DeviceAction", "ringFindPhoneAlarm failed")
+            // Fallback: ToneGenerator beep loop if MediaPlayer path failed.
+            if (!played) {
+                try {
+                    val tg = android.media.ToneGenerator(AudioManager.STREAM_ALARM, 80)
+                    tg.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 500)
+                    val stopTg = Runnable {
+                        try {
+                            tg.stopTone()
+                            tg.release()
+                        } catch (_: Throwable) {
+                        }
+                        findAlarmStop = null
+                    }
+                    findAlarmStop = stopTg
+                    Handler(Looper.getMainLooper()).postDelayed(stopTg, 10_000)
+                    // Keep beeping every 800ms for 10s.
+                    val beep = object : Runnable {
+                        override fun run() {
+                            try {
+                                tg.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 400)
+                                Handler(Looper.getMainLooper()).postDelayed(this, 800)
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    }
+                    Handler(Looper.getMainLooper()).postDelayed(beep, 800)
+                    Log.i("DeviceAction", "findPhone toneGenerator ok")
+                } catch (e: Throwable) {
+                    Log.w("DeviceAction", "findPhone toneGenerator failed: $e")
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w("DeviceAction", "ringFindPhoneAlarm failed: $e")
         }
     }
 
