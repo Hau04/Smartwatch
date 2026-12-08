@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Smartwatch</string>
+    <string name="shutter_service_label">Smartwatch Camera Shutter</string>
     <string name="accessibility_description">Remote shutter for the system camera. Allows the watch to open the camera and press the volume shutter key.</string>
 </resources>

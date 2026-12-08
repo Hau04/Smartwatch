@@ -45,12 +45,12 @@
         <service
             android:name="com.smartwatch.app.camera.CameraShutterService"
             android:exported="true"
-            android:label="@string/app_name"
+            android:label="@string/shutter_service_label"
+            android:description="@string/accessibility_description"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:stopWithTask="false">
             <intent-filter>
-                <action android:name="android.service.accessibility.AccessibilityService" />
-                <category android:name="android.intent.category.DEFAULT" />
+                <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
             <meta-data
                 android:name="android.accessibilityservice"

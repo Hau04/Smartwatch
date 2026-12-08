@@ -32,6 +32,15 @@ class SettingsRepo(context: Context) {
     private val _themeMode = MutableStateFlow(prefs.getString("theme_mode", "system") ?: "system")
     val themeMode: StateFlow<String> = _themeMode
 
+    /** Raise-screen light time in seconds (0 = unset). Pushed on READY and on change. */
+    var screenLightTime: Int = prefs.getInt("screen_light_time", 0)
+        private set
+
+    fun setScreenLightTime(secs: Int) {
+        prefs.edit().putInt("screen_light_time", secs).apply()
+        screenLightTime = secs
+    }
+
     /** First-run permission gate: false until user finishes the pre-entry permission screen. */
     private val _permsDone = MutableStateFlow(prefs.getBoolean("perms_done", false))
     val permsDone: StateFlow<Boolean> = _permsDone

@@ -205,6 +205,7 @@ fun RootNav(app: SmartwatchApp) {
     val permsDone by app.settings.permsDone.collectAsState()
     var route by remember { mutableStateOf("home") }
     var openedSportRec by remember { mutableStateOf<Triple<Long, Int, Int>?>(null) }
+    var openWeekRec by remember { mutableStateOf(false) }
     val themeMode by app.settings.themeMode.collectAsState()
     val dark = when (themeMode) {
         "dark" -> true
@@ -274,8 +275,13 @@ fun RootNav(app: SmartwatchApp) {
                                 runAvg = "—"; runMax = "—"; runMin = "—"
                                 route = "run"
                             },
-                            onOpenWeekRec = { route = "exdetail" },
+                            onOpenWeekRec = {
+                                openWeekRec = true
+                                openedSportRec = null
+                                route = "recdetail"
+                            },
                             onOpenSportRec = { rec ->
+                                openWeekRec = false
                                 openedSportRec = rec
                                 route = "recdetail"
                             },
@@ -306,7 +312,12 @@ fun RootNav(app: SmartwatchApp) {
                             onTick = { e, a, mx, mn ->
                                 runElapsed = e; runAvg = a; runMax = mx; runMin = mn
                             },
-                            onStop = { route = "exdetail" },
+                            onStop = {
+                                // Finished phone run → real Records list, not fake demo.
+                                openWeekRec = false
+                                openedSportRec = null
+                                route = "recdetail"
+                            },
                             onBack = { route = "sport" },
                         )
                         "exdetail" -> ExDetailScreen(
@@ -317,7 +328,9 @@ fun RootNav(app: SmartwatchApp) {
                             onBack = { route = "sport" },
                         )
                         "recdetail" -> RecDetailScreen(
+                            app = app,
                             rec = openedSportRec,
+                            weekMode = openWeekRec,
                             onBack = { route = "sport" },
                         )
                         else -> HomeScreen(app, empty = false, onGo = { route = it })
@@ -515,26 +528,226 @@ private fun PermRow(
     }
 }
 
-// ───────────────────────── SPORT RECORD DETAIL (from 0x25 samples) ─────────────────────────
+// ───────────────────────── SPORT RECORD DETAIL (session from 0x25 samples) ─────────────────────────
+
+/** One aggregated multi-sport session (consecutive same-type 0x25 minutes, gap ≤ 5 min). */
+private data class SportSession(
+    val type: Int,
+    val startTs: Long,
+    val endTs: Long,
+    val minutes: Int,
+    val sampleValues: List<Int>,
+    val avgHr: Int?,
+    val maxHr: Int?,
+    val kcal: Int,
+    val steps: Int,
+    val km: Float?,
+) {
+    val durationSec: Long get() = minutes * 60L
+    val paceMinPerKm: String?
+        get() = km?.takeIf { it >= 0.1f }?.let {
+            val totalMin = durationSec / 60.0
+            val perKm = totalMin / it
+            val m = perKm.toInt()
+            val s = ((perKm - m) * 60).toInt()
+            "%d:%02d".format(m, s)
+        }
+}
+
+/** Group 0x25 minute samples into sessions: same type, gap ≤ 5 minutes. */
+private fun aggregateSportSessions(
+    samples: List<Triple<Long, Int, Int>>,
+    hrHistory: List<Pair<Long, Int>>,
+    stepHistory: List<Pair<Long, Int>>,
+): List<SportSession> {
+    if (samples.isEmpty()) return emptyList()
+    val sorted = samples.sortedBy { it.first }
+    val sessions = mutableListOf<MutableList<Triple<Long, Int, Int>>>()
+    var cur = mutableListOf(sorted[0])
+    for (i in 1 until sorted.size) {
+        val prev = cur.last()
+        val next = sorted[i]
+        val sameType = next.second == prev.second
+        val gapMin = (next.first - prev.first) / 60
+        if (sameType && gapMin in 1..5) {
+            cur.add(next)
+        } else {
+            sessions.add(cur)
+            cur = mutableListOf(next)
+        }
+    }
+    sessions.add(cur)
+
+    return sessions.map { group ->
+        val type = group.first().second
+        val start = group.first().first
+        val end = group.last().first
+        val values = group.map { it.third }
+        val hrs = hrHistory.filter { it.first in start..end }.map { it.second }
+        val stepsIn = stepHistory.filter { it.first in start..end }.map { it.second }
+        val steps = if (stepsIn.size >= 2) (stepsIn.max() - stepsIn.min()).coerceAtLeast(0) else 0
+        val sumVal = values.sum()
+        val kcal = when {
+            values.all { it in 0..80 } && sumVal > 0 -> sumVal
+            else -> estimateKcal(type, group.size)
+        }
+        val km = when (type) {
+            0, 1, 2, 4, 5, 6, 8, 9 -> {
+                if (steps > 0) steps * 0.00075f
+                else estimateKm(type, group.size)
+            }
+            else -> null
+        }
+        SportSession(
+            type = type,
+            startTs = start,
+            endTs = end,
+            minutes = group.size,
+            sampleValues = values,
+            avgHr = hrs.average().takeIf { hrs.isNotEmpty() }?.toInt(),
+            maxHr = hrs.maxOrNull(),
+            kcal = kcal,
+            steps = steps,
+            km = km?.takeIf { it > 0.05f },
+        )
+    }
+}
+
+private fun estimateKcal(type: Int, minutes: Int): Int {
+    val perMin = when (type) {
+        0 -> 3.5f
+        1, 2, 4, 5, 6 -> 8f
+        3 -> 6f
+        7, 14, 15 -> 5f
+        8, 9 -> 7f
+        10 -> 9f
+        11 -> 7f
+        12 -> 10f
+        13 -> 3f
+        else -> 5f
+    }
+    return (minutes * perMin).toInt().coerceAtLeast(1)
+}
+
+private fun estimateKm(type: Int, minutes: Int): Float? = when (type) {
+    0 -> minutes * 0.07f
+    1, 2, 4, 5, 6 -> minutes * 0.15f
+    3 -> minutes * 0.09f
+    8, 9 -> minutes * 0.35f
+    else -> null
+}
+
+private fun findSessionFor(
+    sessions: List<SportSession>,
+    ts: Long,
+    type: Int,
+): SportSession? =
+    sessions.firstOrNull { ts in it.startTs..it.endTs && it.type == type }
+        ?: sessions.filter { it.type == type }
+            .minByOrNull { kotlin.math.abs(it.startTs - ts) }
+            ?.takeIf { kotlin.math.abs(it.startTs - ts) <= 30 * 60 }
+
+private fun fmtDuration(sec: Long): String {
+    val h = sec / 3600
+    val m = (sec % 3600) / 60
+    val s = sec % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+}
 
 @Composable
-private fun RecDetailScreen(rec: Triple<Long, Int, Int>?, onBack: () -> Unit) {
+private fun RecDetailScreen(
+    app: SmartwatchApp,
+    rec: Triple<Long, Int, Int>?,
+    weekMode: Boolean = false,
+    onBack: () -> Unit,
+) {
+    val sportHist = app.keepFit.sportHistory.collectAsState().value
+    val hrHist = app.keepFit.hrHistory.collectAsState().value
+    val sessions = remember(sportHist, hrHist) {
+        aggregateSportSessions(sportHist, hrHist, emptyList())
+    }
+    val weekSessions = remember(sessions) {
+        val now = System.currentTimeMillis() / 1000
+        val weekAgo = now - 7 * 24 * 3600L
+        sessions.filter { it.endTs >= weekAgo }.sortedByDescending { it.startTs }
+    }
+    val selected = remember(sessions, rec) {
+        if (rec != null) findSessionFor(sessions, rec.first, rec.second) else null
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        AppHeader("Exercise details", onBack = onBack)
-        if (rec == null) {
+        AppHeader(if (weekMode) "This Week" else "Exercise details", onBack = onBack)
+
+        if (weekMode) {
+            val totMin = weekSessions.sumOf { it.minutes }
+            val totKcal = weekSessions.sumOf { it.kcal }
+            val totKm = weekSessions.mapNotNull { it.km }.sum()
+            val hrs = weekSessions.mapNotNull { it.avgHr }
+            val avgHr = hrs.average().takeIf { hrs.isNotEmpty() }?.toInt()
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF1A2230)),
+            ) {
+                Column(Modifier.padding(18.dp)) {
+                    Text("📅 Week summary", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(
+                        "${weekSessions.size} session${if (weekSessions.size == 1) "" else "s"} from watch",
+                        fontSize = 12.sp, color = Color(0xFF9AA0B4),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HeroStat(if (totKm > 0.05f) "%.2f".format(totKm) else "—", "km")
+                        HeroStat(fmtDuration(totMin * 60L), "time")
+                        HeroStat(avgHr?.toString() ?: "—", "avg bpm", Color(0xFFF87171))
+                        HeroStat("$totKcal", "kcal")
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (weekSessions.isEmpty()) {
+                Text(
+                    "No outdoor run or other sport sessions this week yet.\nStart one on the watch, or finish a phone run — they appear here after sync.",
+                    fontSize = 13.sp,
+                    color = mutColor(),
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
+                )
+            } else {
+                ListCard {
+                    weekSessions.forEach { s -> SessionRow(s) }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            return@Column
+        }
+
+        if (selected == null) {
             Text(
-                "No record selected",
+                if (sessions.isEmpty())
+                    "No sport sessions yet — finish a run on the watch or phone, then sync."
+                else
+                    "Pick a record below",
                 fontSize = 13.sp,
                 color = mutColor(),
                 modifier = Modifier.padding(18.dp),
             )
+            if (sessions.isNotEmpty()) {
+                ListCard {
+                    sessions.takeLast(12).reversed().forEach { s -> SessionRow(s) }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
             return@Column
         }
-        val (ts, type, value) = rec
-        val (sName, sEmoji) = sportLabel(type)
-        val when_ = remember(ts) {
+
+        val s = selected
+        val (sName, sEmoji) = sportLabel(s.type)
+        val when_ = remember(s.startTs) {
             java.text.SimpleDateFormat("EEEE · MMM d, HH:mm", java.util.Locale.getDefault())
-                .format(java.util.Date(ts * 1000))
+                .format(java.util.Date(s.startTs * 1000))
         }
 
         Box(
@@ -549,10 +762,21 @@ private fun RecDetailScreen(rec: Triple<Long, Int, Int>?, onBack: () -> Unit) {
                 Text(when_, fontSize = 12.sp, color = Color(0xFF9AA0B4))
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    HeroStat("$value", "sample", AccentBlue)
-                    HeroStat(sName.take(3).uppercase(), "type", Color(0xFFF87171))
-                    HeroStat("1 min", "window")
-                    HeroStat("0x25", "source")
+                    HeroStat(fmtDuration(s.durationSec), "time")
+                    HeroStat(s.avgHr?.toString() ?: "—", "avg bpm", Color(0xFFF87171))
+                    HeroStat(s.maxHr?.toString() ?: "—", "max bpm", Color(0xFFF87171))
+                    HeroStat("${s.kcal}", "kcal")
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HeroStat(
+                        s.km?.let { "%.2f".format(it) } ?: "—",
+                        "km",
+                        Color(0xFF22C55E),
+                    )
+                    HeroStat(s.paceMinPerKm ?: "—", "min/km", AccentOrange)
+                    HeroStat("${s.minutes}", "min")
+                    HeroStat(if (s.steps > 0) "%,d".format(s.steps) else "—", "steps")
                 }
             }
         }
@@ -564,12 +788,39 @@ private fun RecDetailScreen(rec: Triple<Long, Int, Int>?, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text("About this sample", fontWeight = FontWeight.SemiBold, color = txtColor())
+                Text("❤️ Heart rate", fontWeight = FontWeight.SemiBold, color = txtColor())
+                Spacer(Modifier.height(8.dp))
+                StatRow(
+                    (s.maxHr?.toString() ?: "—") to "Max",
+                    (s.avgHr?.toString() ?: "—") to "Avg",
+                    s.sampleValues.size.toString() to "Minutes",
+                )
+                Text(
+                    if (s.avgHr != null)
+                        "Avg ${s.avgHr} · Max ${s.maxHr} bpm from watch HR samples during this session."
+                    else
+                        "No HR samples during this session — enable HR on the watch and re-sync.",
+                    fontSize = 12.sp,
+                    color = mutColor(),
+                    lineHeight = 17.sp,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Session", fontWeight = FontWeight.SemiBold, color = txtColor())
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Type $type is the watch multi-sport code for $sName " +
-                        "(vendor: 0=walk, 1=run, 8=cycle). Each row is one minute of activity " +
-                        "pulled from the watch (opcode 0x25).",
+                    "${s.minutes} minute${if (s.minutes == 1) "" else "s"} of $sName · " +
+                        "${s.kcal} kcal" +
+                        (s.km?.let { " · %.2f km".format(it) } ?: "") +
+                        (s.paceMinPerKm?.let { " · $it /km" } ?: ""),
                     fontSize = 13.sp,
                     color = mutColor(),
                     lineHeight = 18.sp,
@@ -581,6 +832,43 @@ private fun RecDetailScreen(rec: Triple<Long, Int, Int>?, onBack: () -> Unit) {
 }
 
 @Composable
+private fun SessionRow(s: SportSession) {
+    val (sName, sEmoji) = sportLabel(s.type)
+    val t = remember(s.startTs) {
+        java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
+            .format(java.util.Date(s.startTs * 1000))
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(36.dp)
+                .background(AccentBlue.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) { Text(sEmoji, fontSize = 16.sp) }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(sName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = txtColor())
+            Text(
+                "$t · ${fmtDuration(s.durationSec)}" +
+                    (s.avgHr?.let { " · $it bpm avg" } ?: ""),
+                fontSize = 11.5.sp,
+                color = mutColor(),
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text("${s.kcal} kcal", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AccentBlue)
+            if (s.km != null) {
+                Text("%.2f km".format(s.km), fontSize = 11.sp, color = mutColor())
+            }
+        }
+    }
+}
+
 private fun BottomNav(current: String, onGo: (String) -> Unit) {
     val items = listOf(
         Triple("home", "🏠", "Home"),
@@ -1025,36 +1313,62 @@ private fun SportScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("🏃 ", fontSize = 14.sp)
                         Text("Records", fontWeight = FontWeight.SemiBold, color = txtColor(), modifier = Modifier.weight(1f))
-                        Text("${sportHist.size} samples", fontSize = 12.sp, color = mutColor())
+                        Text(
+                            "${remember(sportHist) { aggregateSportSessions(sportHist, app.keepFit.hrHistory.value, emptyList()).size }} sessions",
+                            fontSize = 12.sp,
+                            color = mutColor(),
+                        )
                     }
                     Spacer(Modifier.height(10.dp))
-                    sportHist.takeLast(5).reversed().forEach { rec ->
-                        val (ts, type, value) = rec
-                        val (sName, sEmoji) = sportLabel(type)
-                        val t = remember(ts) {
-                            java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
-                                .format(java.util.Date(ts * 1000))
-                        }
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onOpenSportRec(rec) }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(36.dp)
-                                    .background(AccentBlue.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) { Text(sEmoji, fontSize = 16.sp) }
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(sName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = txtColor())
-                                Text(t, fontSize = 11.5.sp, color = mutColor())
+                    val sessions = remember(sportHist) {
+                        aggregateSportSessions(sportHist, app.keepFit.hrHistory.value, emptyList())
+                    }
+                    if (sessions.isEmpty()) {
+                        Text(
+                            "No sessions yet — finish a run on the watch, then sync.",
+                            fontSize = 12.5.sp,
+                            color = mutColor(),
+                        )
+                    } else {
+                        sessions.takeLast(6).reversed().forEach { s ->
+                            val (sName, sEmoji) = sportLabel(s.type)
+                            val t = remember(s.startTs) {
+                                java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
+                                    .format(java.util.Date(s.startTs * 1000))
                             }
-                            Text("$value", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AccentBlue)
+                            // Open detail with a representative sample triple for session lookup.
+                            val rec = Triple(s.startTs, s.type, s.sampleValues.firstOrNull() ?: 0)
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onOpenSportRec(rec) }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(36.dp)
+                                        .background(AccentBlue.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) { Text(sEmoji, fontSize = 16.sp) }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(sName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = txtColor())
+                                    Text(
+                                        "$t · ${fmtDuration(s.durationSec)}" +
+                                            (s.avgHr?.let { " · $it bpm" } ?: ""),
+                                        fontSize = 11.5.sp,
+                                        color = mutColor(),
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("${s.kcal} kcal", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AccentBlue)
+                                    if (s.km != null) {
+                                        Text("%.2f km".format(s.km), fontSize = 11.sp, color = mutColor())
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1260,7 +1574,7 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
                 val a11yOn = isShutterServiceEnabled(context)
                 Text(
                     if (a11yOn) "System camera: ON — watch button injects volume shutter"
-                    else "Enable accessibility so the watch can shoot the system camera",
+                    else "If the service is missing from Accessibility: Apps → Smartwatch → ⋮ → Allow restricted settings (Android 13+ sideload), then enable Smartwatch Camera Shutter.",
                     color = mutColor(), fontSize = 13.sp, lineHeight = 18.sp,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1287,8 +1601,14 @@ private fun RaiseScreen(onBack: () -> Unit) {
     val appCtx = LocalContext.current.applicationContext as SmartwatchApp
     var lift by remember { mutableStateOf(true) }
     var sens by remember { mutableIntStateOf(4) }
-    var light by remember { mutableIntStateOf(1) } // 10s default
     val lights = listOf("5s", "10s", "15s", "30s")
+    val persisted = appCtx.settings.screenLightTime
+    var light by remember {
+        mutableIntStateOf(
+            lights.indexOfFirst { it.removeSuffix("s").toIntOrNull() == persisted }
+                .takeIf { it >= 0 } ?: 1,
+        )
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         AppHeader("Raise to wake", onBack = onBack)
@@ -1362,6 +1682,7 @@ private fun RaiseScreen(onBack: () -> Unit) {
                             .clickable {
                             light = i
                             val secs = lights[i].removeSuffix("s").toIntOrNull() ?: 10
+                            appCtx.settings.setScreenLightTime(secs)
                             appCtx.keepFit.sendAsync(Packets.screenLightTime(secs))
                             android.widget.Toast.makeText(
                                 appCtx, "Screen light ${lights[i]} → watch",
@@ -3179,6 +3500,7 @@ private fun openShutterAccessibilitySettings(context: android.content.Context) {
     )
     val attempts = buildList {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
+            // Direct to this service's detail page (skips hard-to-find list on OEMs).
             add(
                 android.content.Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").apply {
                     putExtra(":settings:fragment_args_key", comp.flattenToString())
@@ -3189,7 +3511,19 @@ private fun openShutterAccessibilitySettings(context: android.content.Context) {
                 }
             )
         }
+        // Some Honor/MagicOS builds expose the service only via app details → accessibility.
+        add(
+            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = android.net.Uri.parse("package:${context.packageName}")
+            },
+        )
         add(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        // Fallback: search Settings for our label (works when list filters third-party services).
+        add(
+            android.content.Intent("android.settings.APP_SEARCH_SETTINGS").apply {
+                putExtra("android.app.extra.APP_SEARCH_NAME", "Smartwatch Camera Shutter")
+            },
+        )
         add(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
     }
     for (i in attempts) {
@@ -3201,9 +3535,10 @@ private fun openShutterAccessibilitySettings(context: android.content.Context) {
             /* try next */
         }
     }
+    // Android 13+ sideload: service stays hidden until "Allow restricted settings".
     android.widget.Toast.makeText(
         context,
-        "Open Settings → Accessibility → Downloaded apps → Smartwatch",
+        "Still missing? Apps → Smartwatch → ⋮ → Allow restricted settings, then retry.",
         android.widget.Toast.LENGTH_LONG,
     ).show()
 }

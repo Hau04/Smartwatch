@@ -1,110 +1,278 @@
 package com.smartwatch.app.ble
 
-import android.content.BroadcastReceiver
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.Vibrator
 import android.provider.MediaStore
+import android.util.Log
+import android.view.KeyEvent
+import com.smartwatch.app.Packets
 import com.smartwatch.app.SmartwatchApp
 import com.smartwatch.app.camera.CameraShutterService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
- * Watch → phone device-actions (KeepFit opcode 0x06, byte1 = action int):
- *  1 find-phone, 2 shutter, 4 end-call, 5 weather-request, 8 answer,
- *  16/32/64 music, 65/66 camera, 67 time-sync, 68/69 volume.
+ * Watch → phone device-actions (opcode 0x06, byte1 = action int) — JYou RE.
  *
- * Remote shutter (option 1): action 65 opens the SYSTEM camera;
- * action 2 injects VOLUME_DOWN via Accessibility (selfie-stick style).
+ * 1  Find my phone  — ring the PHONE (do NOT send findWatch to the watch)
+ * 2  shutter (legacy)
+ * 4  watch call end
+ * 8  watch call answer
+ * 5  weather request (WeatherPush)
+ * 16 Music play/pause
+ * 32 Music next
+ * 64 Music previous
+ * 68/69 volume up/down + mirror 0x49
+ * 65 open system camera
+ * 66/67 volume shutter inject (photo)
+ *
+ * Phone → watch: find-watch = opcode 0x04; volume mirror = 0x49 (sent on READY + change).
  */
 class DeviceActionDispatcher(private val app: SmartwatchApp) {
 
-    private var receiver: BroadcastReceiver? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var lastShutterAt = 0L
+    private var findAlarmPlayer: MediaPlayer? = null
+    private var findAlarmStop: Runnable? = null
 
-    fun attach(context: Context) {
-        if (receiver != null) return
-        val r = object : BroadcastReceiver() {
-            override fun onReceive(ctx: Context, intent: Intent) {
-                val action = intent.getIntExtra("action", -1)
-                if (action >= 0) handle(action)
+    fun attach(activity: Activity) {
+        scope.launch {
+            app.keepFit.deviceActions.collectLatest { action -> handle(action) }
+        }
+        scope.launch {
+            app.keepFit.state
+                .distinctUntilChanged()
+                .collectLatest { st ->
+                    if (st == LinkState.READY) {
+                        sendVolumeMirror()
+                        pushScreenLightTime()
+                    }
+                }
+        }
+        // Mirror volume while READY (music controller on watch needs 0x49).
+        scope.launch {
+            val am = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            var last = -1
+            while (true) {
+                kotlinx.coroutines.delay(2_000)
+                if (app.keepFit.state.value != LinkState.READY) continue
+                val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val maxV = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                if (cur != last) {
+                    last = cur
+                    app.keepFit.sendAsync(Packets.volume(cur, maxV, cur, maxV))
+                }
             }
         }
-        receiver = r
-        val filter = IntentFilter("com.smartwatch.app.DEVICE_ACTION")
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            context.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            context.registerReceiver(r, filter)
-        }
-        // GATT path: KeepFitClient parses opcode 0x06 → deviceActions flow
-        scope.launch {
-            app.keepFit.deviceActions.collect { action -> handle(action) }
+    }
+
+    fun detach(activity: Activity) {
+        scope.cancel()
+        stopFindAlarm()
+    }
+
+    private fun sendVolumeMirror() {
+        try {
+            val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val curMusic = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val maxMusic = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val curCall = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+            val maxCall = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
+            app.keepFit.sendAsync(Packets.volume(curMusic, maxMusic, curCall, maxCall))
+        } catch (_: Throwable) {
         }
     }
 
-    fun detach(context: Context) {
-        receiver?.let {
-            try { context.unregisterReceiver(it) } catch (_: Exception) {}
+    private fun pushScreenLightTime() {
+        val secs = app.settings.screenLightTime
+        if (secs > 0) {
+            app.keepFit.sendAsync(Packets.screenLightTime(secs))
         }
-        receiver = null
     }
 
-    fun handle(action: Int) {
+    private fun handle(action: Int) {
         when (action) {
-            1 -> app.keepFit.sendAsync(Packets.findPhone(3))
+            // Find-my-phone: watch asks the PHONE to ring — do not send findWatch.
+            1 -> ringFindPhoneAlarm()
             2 -> onShutter()
             4 -> app.callBridge.onWatchEnd()
             8 -> app.callBridge.onWatchAnswer()
             5 -> { /* weather request — WeatherPush handles */ }
             65 -> openSystemCamera()
-            66 -> {
-                // Cannot force-quit OEM camera; disable watch camera mode only
-                app.keepFit.sendAsync(Packets.camera(false))
+            66, 67 -> {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastShutterAt < 1_200) return
+                lastShutterAt = now
+                injectVolumeShutter()
             }
-            67 -> {
-                val offMs = java.util.TimeZone.getDefault()
-                    .getOffset(System.currentTimeMillis())
-                app.keepFit.sendAsync(
-                    Packets.timeSync(System.currentTimeMillis() / 1000, offMs)
-                )
+            16, 32, 64, 68, 69, 70 -> {
+                handleMusicAction(action)
+                sendVolumeMirror()
             }
-            68, 69 -> {
-                // Real volume keys (media stream) — optional; shutter uses inject instead
-                val am = app.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-                val dir = if (action == 68) android.media.AudioManager.ADJUST_RAISE
-                else android.media.AudioManager.ADJUST_LOWER
-                am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, dir, 0)
-            }
+            else -> Log.i("DeviceAction", "unhandled action=$action")
         }
     }
 
-    /** Action 65: jump to stock camera (full res / full modes). */
+    /** Watch music buttons → phone media keys (JYou dispatches KEYCODE_MEDIA_*). */
+    private fun handleMusicAction(action: Int) {
+        val keyCode = when (action) {
+            16 -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            32 -> KeyEvent.KEYCODE_MEDIA_NEXT
+            64 -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            68 -> KeyEvent.KEYCODE_MEDIA_VOLUME_UP
+            69 -> KeyEvent.KEYCODE_MEDIA_VOLUME_DOWN
+            70 -> KeyEvent.KEYCODE_MEDIA_STOP
+            else -> return
+        }
+        try {
+            val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        } catch (t: Throwable) {
+            injectMediaKey(keyCode)
+        }
+        Log.i("DeviceAction", "music action=$action keyCode=$keyCode")
+    }
+
+    private fun injectMediaKey(keyCode: Int) {
+        try {
+            val imClass = Class.forName("android.hardware.input.InputManager")
+            val instance = imClass.getMethod("getInstance").invoke(null)
+            val inject = imClass.getMethod(
+                "injectInputEvent",
+                android.view.InputEvent::class.java,
+                Int::class.javaPrimitiveType,
+            )
+            val now = SystemClock.uptimeMillis()
+            inject.invoke(instance, KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0), 0)
+            inject.invoke(instance, KeyEvent(now, now + 50, KeyEvent.ACTION_UP, keyCode, 0), 0)
+        } catch (_: Throwable) {
+            Log.w("DeviceAction", "injectMediaKey failed keyCode=$keyCode")
+        }
+    }
+
+    /** Phone rings so the user can find it (watch sent action 1). */
+    private fun ringFindPhoneAlarm() {
+        try {
+            val vibrator = app.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            if (vibrator != null && vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    vibrator.vibrate(
+                        android.os.VibrationEffect.createOneShot(
+                            800,
+                            android.os.VibrationEffect.DEFAULT_AMPLITUDE,
+                        ),
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(800)
+                }
+            }
+            stopFindAlarm()
+            val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val prev = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+            val mp = MediaPlayer()
+            try {
+                mp.setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                        .setContentType(android.media.AudioContentType.SONIFICATION)
+                        .build(),
+                )
+                mp.isLooping = true
+                val uri: Uri = android.provider.RingtoneManager.getDefaultUri(
+                    android.provider.RingtoneManager.TYPE_NOTIFICATION,
+                )
+                mp.setDataSource(app, uri)
+                mp.prepare()
+                mp.start()
+                findAlarmPlayer = mp
+                val stop = Runnable {
+                    try {
+                        mp.stop()
+                        mp.release()
+                        am.setStreamVolume(AudioManager.STREAM_ALARM, prev, 0)
+                    } catch (_: Throwable) {
+                    }
+                    findAlarmPlayer = null
+                    findAlarmStop = null
+                }
+                findAlarmStop = stop
+                Handler(Looper.getMainLooper()).postDelayed(stop, 10_000)
+            } catch (e: Throwable) {
+                Log.w("DeviceAction", "ring alarm failed: $e")
+                try {
+                    mp.release()
+                } catch (_: Throwable) {
+                }
+                am.setStreamVolume(AudioManager.STREAM_ALARM, prev, 0)
+            }
+        } catch (_: Throwable) {
+            Log.w("DeviceAction", "ringFindPhoneAlarm failed")
+        }
+    }
+
+    private fun stopFindAlarm() {
+        try {
+            findAlarmStop?.let { Handler(Looper.getMainLooper()).removeCallbacks(it) }
+            findAlarmPlayer?.release()
+        } catch (_: Throwable) {
+        }
+        findAlarmPlayer = null
+        findAlarmStop = null
+    }
+
+    private fun onShutter() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastShutterAt < 1_200) return
+        lastShutterAt = now
+        injectVolumeShutter()
+    }
+
     private fun openSystemCamera() {
         try {
             val i = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             app.startActivity(i)
-            // Arm watch-side camera trigger (opcode 0x07) so shutter (2) is sent
             app.keepFit.sendAsync(Packets.camera(true))
-        } catch (_: Exception) {
-            try {
-                val i = Intent("android.media.action.STILL_IMAGE_CAMERA")
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                app.startActivity(i)
-                app.keepFit.sendAsync(Packets.camera(true))
-            } catch (_: Exception) {
-            }
+        } catch (t: Throwable) {
+            Log.w("DeviceAction", "openSystemCamera failed: $t")
         }
     }
 
-    /** Action 2: selfie-stick volume shutter into whatever camera is focused. */
-    private fun onShutter() {
+    private fun injectVolumeShutter() {
         if (CameraShutterService.injectShutter()) return
-        // Accessibility not enabled — nothing reliable we can do for OEM camera
+        // Fallback: InputManager volume-down inject (same as CameraShutterService).
+        try {
+            val clazz = Class.forName("android.hardware.input.InputManager")
+            val im = clazz.getMethod("getInstance").invoke(null)
+            val inject = clazz.getMethod(
+                "injectInputEvent",
+                android.view.InputEvent::class.java,
+                Int::class.javaPrimitiveType,
+            )
+            val now = SystemClock.uptimeMillis()
+            val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_DOWN, 0)
+            val up = KeyEvent(now, now + 40, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_VOLUME_DOWN, 0)
+            inject.invoke(im, down, 0)
+            inject.invoke(im, up, 0)
+        } catch (_: Throwable) {
+            Log.w("DeviceAction", "injectVolumeShutter failed")
+        }
     }
 }
