@@ -5,8 +5,6 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
-import android.content.BroadcastReceiver
-import android.content.IntentFilter
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -106,12 +104,14 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
                 override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
                     try {
                         if (profile == BluetoothProfile.HEADSET) {
-                            val hs = proxy as BluetoothHeadset
-                            if (!hs.isConnected(dev)) {
-                                hs.connect(dev)
-                                Log.i("DeviceAction", "HFP connect requested $addr")
-                            } else {
+                            val state = proxy.getConnectionState(dev)
+                            if (state == BluetoothProfile.STATE_CONNECTED) {
                                 Log.i("DeviceAction", "HFP already connected")
+                            } else {
+                                // BluetoothHeadset.connect is @hide — reflect.
+                                val m = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
+                                m.invoke(proxy, dev)
+                                Log.i("DeviceAction", "HFP connect requested $addr state=$state")
                             }
                         }
                     } catch (t: Throwable) {
