@@ -56,4 +56,26 @@ class SettingsRepo(context: Context) {
         prefs.edit().putString("theme_mode", mode).apply()
         _themeMode.value = mode
     }
+
+    // Reminders & Alerts (Device → Alarms / Sedentary / Drink & medicine)
+    fun getAlarmsJson(): String =
+        prefs.getString("alarms_json", null) ?: "[]"
+
+    fun setAlarmsJson(v: String) {
+        prefs.edit().putString("alarms_json", v).apply()
+    }
+
+    fun getSedentaryJson(): String =
+        prefs.getString("sedentary_json", null) ?: ""
+
+    fun setSedentaryJson(v: String) {
+        prefs.edit().putString("sedentary_json", v).apply()
+    }
+
+    fun getRemindersJson(): String =
+        prefs.getString("reminders_json", null) ?: ""
+
+    fun setRemindersJson(v: String) {
+        prefs.edit().putString("reminders_json", v).apply()
+    }
 }

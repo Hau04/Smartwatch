@@ -236,6 +236,9 @@ fun RootNav(app: SmartwatchApp) {
                         )
                         "device" -> DeviceScreen(app, onGo = { route = it })
                         "raise" -> RaiseScreen(onBack = { route = "device" })
+                        "alarms" -> AlarmsScreen(app, onBack = { route = "device" })
+                        "sedentary" -> SedentaryScreen(app, onBack = { route = "device" })
+                        "reminders" -> DrinkMedicineScreen(app, onBack = { route = "device" })
                         "me" -> MeScreen(app, onGo = { route = it })
                         "notify" -> NotifyScreen(onBack = { route = "me" })
                         "healthset" -> HealthSetScreen(onBack = { route = "me" })
@@ -932,28 +935,9 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
 
         SectionTitle("Reminders & Alerts")
         ListCard {
-            RowItem("⏰", AccentOrange, "Alarms", onClick = {
-                // setNormalAlarm 0x0D + content 0x1C
-                Packets.alarm(1, 7, 30, single = true, enable = true, label = "Morning").forEach {
-                    app.keepFit.sendAsync(it)
-                }
-                Packets.alarm(2, 22, 0, single = true, enable = true, label = "Sleep").forEach {
-                    app.keepFit.sendAsync(it)
-                }
-                Toast.makeText(context, "Alarms 07:30 & 22:00 → watch", Toast.LENGTH_SHORT).show()
-            })
-            RowItem("🪑", AccentBlue, "Sedentary reminder", onClick = {
-                // setIdleTime 0x08: period 60 min, 9:00–18:00
-                val period = Packets.u32leInts(60)
-                app.keepFit.sendAsync(
-                    Packets.pkt(Packets.OP_IDLE, period[0], period[1], period[2], period[3], 9, 0, 18, 0),
-                )
-                Toast.makeText(context, "Sedentary every 60 min → watch", Toast.LENGTH_SHORT).show()
-            })
-            RowItem("💧", Color(0xFF22D3EE), "Drink-water & medicine", onClick = {
-                app.keepFit.sendAsync(Packets.reminder(60 * 60, 9, 0, 21, 0, type = 1))
-                Toast.makeText(context, "Drink water hourly → watch", Toast.LENGTH_SHORT).show()
-            })
+            RowItem("⏰", AccentOrange, "Alarms", onClick = { onGo("alarms") })
+            RowItem("🪑", AccentBlue, "Sedentary reminder", onClick = { onGo("sedentary") })
+            RowItem("💧", Color(0xFF22D3EE), "Drink-water & medicine", onClick = { onGo("reminders") })
             RowItem("🌙", AccentViolet, "Do Not Disturb", onClick = {
                 app.keepFit.sendAsync(
                     Packets.raiseWake(
@@ -1124,6 +1108,517 @@ private fun RaiseScreen(onBack: () -> Unit) {
         ListCard {
             RowItem("👆", AccentViolet, "Standard")
         }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+// ───────────────────────── REMINDERS & ALERTS ─────────────────────────
+
+private data class AlarmCfg(
+    val id: Int,
+    val enable: Boolean,
+    val hour: Int,
+    val minute: Int,
+    val label: String,
+)
+
+/** ± time stepper used by alarms / windows. */
+@Composable
+private fun TimeStepper(
+    hour: Int,
+    minute: Int,
+    onHour: (Int) -> Unit,
+    onMinute: (Int) -> Unit,
+) {
+    fun pad(n: Int) = if (n < 10) "0$n" else "$n"
+    @Composable
+    fun StepBox(text: String, onDec: () -> Unit, onInc: () -> Unit) {
+        Row(
+            Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(card2Color()).padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).background(cardColor()).clickable { onDec() },
+                contentAlignment = Alignment.Center,
+            ) { Text("\u2212", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = txtColor()) }
+            Text(text, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = txtColor())
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).background(cardColor()).clickable { onInc() },
+                contentAlignment = Alignment.Center,
+            ) { Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = txtColor()) }
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StepBox(pad(hour), { onHour((hour + 23) % 24) }, { onHour((hour + 1) % 24) })
+        StepBox(pad(minute), { onMinute((minute + 59) % 60) }, { onMinute((minute + 1) % 60) })
+    }
+}
+
+@Composable
+private fun ChoiceRow(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEachIndexed { i, label ->
+            val on = selected == i
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (on) AccentAmber else card2Color())
+                    .clickable { onSelect(i) }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (on) Color(0xFF16161A) else txtColor(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncChip(label: String, onClick: () -> Unit) {
+    ActChip(label, onClick)
+}
+
+private fun loadAlarms(json: String): List<AlarmCfg> {
+    if (json.isBlank()) {
+        return listOf(
+            AlarmCfg(1, true, 7, 30, "Morning"),
+            AlarmCfg(2, true, 22, 0, "Sleep"),
+        )
+    }
+    return try {
+        val arr = org.json.JSONArray(json)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                add(
+                    AlarmCfg(
+                        id = o.getInt("id"),
+                        enable = o.getBoolean("en"),
+                        hour = o.getInt("h").coerceIn(0, 23),
+                        minute = o.getInt("m").coerceIn(0, 59),
+                        label = o.optString("label", ""),
+                    ),
+                )
+            }
+        }
+    } catch (_: Exception) {
+        listOf(AlarmCfg(1, true, 7, 30, "Morning"))
+    }
+}
+
+private fun saveAlarms(list: List<AlarmCfg>): String {
+    val arr = org.json.JSONArray()
+    list.forEach { a ->
+        arr.put(
+            org.json.JSONObject().apply {
+                put("id", a.id)
+                put("en", a.enable)
+                put("h", a.hour)
+                put("m", a.minute)
+                put("label", a.label)
+            },
+        )
+    }
+    return arr.toString()
+}
+
+@Composable
+private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var alarms by remember { mutableStateOf(loadAlarms(app.settings.getAlarmsJson())) }
+    var synced by remember { mutableStateOf(false) }
+
+    fun persist() {
+        app.settings.setAlarmsJson(saveAlarms(alarms))
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader("Alarms", onBack = onBack)
+        Text(
+            "Set times, then Sync — pushes 0x0D + label 0x1C to the watch",
+            color = mutColor(), fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+        )
+        ListCard {
+            alarms.forEachIndexed { idx, a ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(32.dp).background(AccentOrange.copy(alpha = 0.15f), RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("⏰", fontSize = 15.sp) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        val hh = if (a.hour < 10) "0${a.hour}" else "${a.hour}"
+                        val mm = if (a.minute < 10) "0${a.minute}" else "${a.minute}"
+                        Text(
+                            "$hh:$mm",
+                            fontSize = 22.sp, fontWeight = FontWeight.Bold, color = txtColor(),
+                        )
+                        Text(
+                            if (a.label.isNotBlank()) a.label else "Alarm ${a.id}",
+                            fontSize = 12.sp, color = mutColor(),
+                        )
+                    }
+                    AppSwitch(a.enable) { v ->
+                        alarms = alarms.toMutableList().also { it[idx] = a.copy(enable = v) }
+                        persist()
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier.size(28.dp).clip(CircleShape).background(card2Color()).clickable {
+                            if (alarms.size > 1) {
+                                alarms = alarms.filterIndexed { i, _ -> i != idx }
+                                persist()
+                            }
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("✕", fontSize = 12.sp, color = AccentRed) }
+                }
+                TimeStepper(
+                    hour = a.hour,
+                    minute = a.minute,
+                    onHour = { h ->
+                        alarms = alarms.toMutableList().also { it[idx] = a.copy(hour = h) }
+                        persist()
+                    },
+                    onMinute = { m ->
+                        alarms = alarms.toMutableList().also { it[idx] = a.copy(minute = m) }
+                        persist()
+                    },
+                )
+                if (idx < alarms.lastIndex) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+                            .height(1.dp).background(card2Color()),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ActChip("Add alarm") {
+                if (alarms.size < 8) {
+                    val nextId = (alarms.maxOfOrNull { it.id } ?: 0) + 1
+                    alarms = alarms + AlarmCfg(nextId, true, 8, 0, "Alarm $nextId")
+                    persist()
+                }
+            }
+            SyncChip(if (synced) "Synced ✓" else "Sync to watch") {
+                scope.launch {
+                    // Pace multi-packet 0x0D+0x1C so the watch can absorb each write
+                    alarms.forEach { a ->
+                        Packets.alarm(
+                            id = a.id,
+                            hour = a.hour,
+                            minute = a.minute,
+                            single = true,
+                            enable = a.enable,
+                            label = if (a.enable) a.label else "",
+                        ).forEach { pkt ->
+                            app.keepFit.send(pkt)
+                            kotlinx.coroutines.delay(70)
+                        }
+                        kotlinx.coroutines.delay(40)
+                    }
+                    synced = true
+                    kotlinx.coroutines.delay(2000)
+                    synced = false
+                    Toast.makeText(
+                        context,
+                        "${alarms.count { it.enable }} alarm(s) → watch",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+private data class SedCfg(
+    val en: Boolean,
+    val period: Int,
+    val sh: Int,
+    val sm: Int,
+    val eh: Int,
+    val em: Int,
+)
+
+@Composable
+private fun SedentaryScreen(app: SmartwatchApp, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val default = SedCfg(true, 60, 9, 0, 18, 0)
+    var cfg by remember {
+        mutableStateOf(
+            runCatching {
+                val o = org.json.JSONObject(app.settings.getSedentaryJson().ifBlank {
+                    """{"en":true,"period":60,"sh":9,"sm":0,"eh":18,"em":0}"""
+                })
+                SedCfg(
+                    en = o.getBoolean("en"),
+                    period = o.getInt("period"),
+                    sh = o.getInt("sh"), sm = o.getInt("sm"),
+                    eh = o.getInt("eh"), em = o.getInt("em"),
+                )
+            }.getOrDefault(default),
+        )
+    }
+    val periods = listOf(30, 45, 60, 90, 120)
+    var synced by remember { mutableStateOf(false) }
+
+    fun persist(next: SedCfg) {
+        cfg = next
+        app.settings.setSedentaryJson(
+            org.json.JSONObject().apply {
+                put("en", next.en)
+                put("period", next.period)
+                put("sh", next.sh); put("sm", next.sm)
+                put("eh", next.eh); put("em", next.em)
+            }.toString(),
+        )
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader("Sedentary reminder", onBack = onBack)
+        ListCard {
+            RowItem("🪑", AccentBlue, "Remind me to move", end = {
+                AppSwitch(cfg.en) { v -> persist(cfg.copy(en = v)) }
+            })
+        }
+        SectionTitle("Interval")
+        ListCard {
+            ChoiceRow(
+                options = periods.map { "${it}m" },
+                selected = periods.indexOf(cfg.period).let { if (it >= 0) it else 2 },
+            ) { i -> persist(cfg.copy(period = periods[i])) }
+        }
+        SectionTitle("Active window")
+        ListCard {
+            Text(
+                "Start",
+                color = mutColor(), fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 14.dp, top = 8.dp),
+            )
+            TimeStepper(
+                hour = cfg.sh, minute = cfg.sm,
+                onHour = { h -> persist(cfg.copy(sh = h)) },
+                onMinute = { m -> persist(cfg.copy(sm = m)) },
+            )
+            Text(
+                "End",
+                color = mutColor(), fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 14.dp, top = 6.dp),
+            )
+            TimeStepper(
+                hour = cfg.eh, minute = cfg.em,
+                onHour = { h -> persist(cfg.copy(eh = h)) },
+                onMinute = { m -> persist(cfg.copy(em = m)) },
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+            SyncChip(if (synced) "Synced ✓" else "Sync to watch") {
+                scope.launch {
+                    // 0x08: period minutes u32le + window (period 0 = off)
+                    val mins = if (cfg.en) cfg.period else 0
+                    app.keepFit.send(Packets.sedentary(mins, cfg.sh, cfg.sm, cfg.eh, cfg.em))
+                    synced = true
+                    kotlinx.coroutines.delay(2000)
+                    synced = false
+                    Toast.makeText(
+                        context,
+                        if (cfg.en) {
+                            "Sedentary every ${cfg.period} min ${cfg.sh}:${cfg.sm}\u2013${cfg.eh}:${cfg.em} \u2192 watch"
+                        } else {
+                            "Sedentary off \u2192 watch"
+                        },
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+private data class ReminderCfg(
+    val en: Boolean,
+    val period: Int,
+    val sh: Int,
+    val sm: Int,
+    val eh: Int,
+    val em: Int,
+)
+
+@Composable
+private fun ReminderBlock(
+    title: String,
+    emoji: String,
+    tint: Color,
+    cfg: ReminderCfg,
+    onChange: (ReminderCfg) -> Unit,
+    onSync: (ReminderCfg) -> Unit,
+    synced: Boolean,
+) {
+    val periods = listOf(15, 30, 60, 120, 180)
+    SectionTitle(title)
+    ListCard {
+        RowItem(emoji, tint, "Enable", end = {
+            AppSwitch(cfg.en) { v -> onChange(cfg.copy(en = v)) }
+        })
+        Text(
+            "Every",
+            color = mutColor(), fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 14.dp, top = 6.dp),
+        )
+        ChoiceRow(
+            options = periods.map { if (it < 60) "${it}m" else "${it / 60}h" },
+            selected = periods.indexOf(cfg.period).let { if (it >= 0) it else 2 },
+        ) { i -> onChange(cfg.copy(period = periods[i])) }
+        Text(
+            "Window",
+            color = mutColor(), fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 14.dp, top = 4.dp),
+        )
+        TimeStepper(
+            hour = cfg.sh, minute = cfg.sm,
+            onHour = { h -> onChange(cfg.copy(sh = h)) },
+            onMinute = { m -> onChange(cfg.copy(sm = m)) },
+        )
+        TimeStepper(
+            hour = cfg.eh, minute = cfg.em,
+            onHour = { h -> onChange(cfg.copy(eh = h)) },
+            onMinute = { m -> onChange(cfg.copy(em = m)) },
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+            SyncChip(if (synced) "Synced ✓" else "Sync to watch") { onSync(cfg) }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun DrinkMedicineScreen(app: SmartwatchApp, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val defaultDrink = ReminderCfg(true, 60, 9, 0, 21, 0)
+    val defaultMed = ReminderCfg(false, 120, 8, 0, 22, 0)
+
+    fun parse(json: String, fallback: ReminderCfg): ReminderCfg {
+        if (json.isBlank()) return fallback
+        return try {
+            val o = org.json.JSONObject(json)
+            ReminderCfg(
+                en = o.getBoolean("en"),
+                period = o.getInt("period"),
+                sh = o.getInt("sh"), sm = o.getInt("sm"),
+                eh = o.getInt("eh"), em = o.getInt("em"),
+            )
+        } catch (_: Exception) {
+            fallback
+        }
+    }
+
+    val loaded = remember {
+        runCatching {
+            val root = org.json.JSONObject(app.settings.getRemindersJson())
+            Pair(
+                parse(root.optJSONObject("drink")?.toString() ?: "", defaultDrink),
+                parse(root.optJSONObject("medicine")?.toString() ?: "", defaultMed),
+            )
+        }.getOrDefault(Pair(defaultDrink, defaultMed))
+    }
+    var drink by remember { mutableStateOf(loaded.first) }
+    var med by remember { mutableStateOf(loaded.second) }
+    var syncDrink by remember { mutableStateOf(false) }
+    var syncMed by remember { mutableStateOf(false) }
+
+    fun persistAll() {
+        app.settings.setRemindersJson(
+            org.json.JSONObject().apply {
+                put(
+                    "drink",
+                    org.json.JSONObject().apply {
+                        put("en", drink.en); put("period", drink.period)
+                        put("sh", drink.sh); put("sm", drink.sm)
+                        put("eh", drink.eh); put("em", drink.em)
+                    },
+                )
+                put(
+                    "medicine",
+                    org.json.JSONObject().apply {
+                        put("en", med.en); put("period", med.period)
+                        put("sh", med.sh); put("sm", med.sm)
+                        put("eh", med.eh); put("em", med.em)
+                    },
+                )
+            }.toString(),
+        )
+    }
+
+    fun push(type: Int, c: ReminderCfg, done: (Boolean) -> Unit) {
+        scope.launch {
+            // 0x31: period minutes u32le + window + type (1=drink 2=medicine); 0 = off
+            val mins = if (c.en) c.period else 0
+            app.keepFit.send(Packets.reminder(mins, c.sh, c.sm, c.eh, c.em, type = type))
+            done(true)
+            kotlinx.coroutines.delay(2000)
+            done(false)
+            Toast.makeText(
+                context,
+                if (c.en) {
+                    "${if (type == 1) "Drink" else "Medicine"} every ${c.period} min → watch"
+                } else {
+                    "${if (type == 1) "Drink" else "Medicine"} off → watch"
+                },
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader("Drink & medicine", onBack = onBack)
+        ReminderBlock(
+            title = "Drink water",
+            emoji = "💧",
+            tint = Color(0xFF22D3EE),
+            cfg = drink,
+            onChange = { drink = it; persistAll() },
+            onSync = { c -> push(1, c) { syncDrink = it } },
+            synced = syncDrink,
+        )
+        ReminderBlock(
+            title = "Medicine",
+            emoji = "💊",
+            tint = AccentViolet,
+            cfg = med,
+            onChange = { med = it; persistAll() },
+            onSync = { c -> push(2, c) { syncMed = it } },
+            synced = syncMed,
+        )
         Spacer(Modifier.height(24.dp))
     }
 }
