@@ -32,6 +32,15 @@ class SettingsRepo(context: Context) {
     private val _themeMode = MutableStateFlow(prefs.getString("theme_mode", "system") ?: "system")
     val themeMode: StateFlow<String> = _themeMode
 
+    /** First-run permission gate: false until user finishes the pre-entry permission screen. */
+    private val _permsDone = MutableStateFlow(prefs.getBoolean("perms_done", false))
+    val permsDone: StateFlow<Boolean> = _permsDone
+
+    fun setPermsDone(v: Boolean) {
+        prefs.edit().putBoolean("perms_done", v).apply()
+        _permsDone.value = v
+    }
+
     fun setHrEnabled(v: Boolean) {
         prefs.edit().putBoolean("hr_enabled", v).apply()
         _hrEnabled.value = v

@@ -1,6 +1,12 @@
 package com.smartwatch.app.ui.screens
 
 import android.app.Activity
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.provider.Settings as AndroidSettings
+import android.content.pm.PackageManager
+import android.Manifest
 import android.graphics.Color as AndroidColor
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -161,17 +167,44 @@ private val HEALTH_STAGES = listOf(
 
 private val WEEK_DAYS = listOf("M", "T", "W", "T", "F", "S", "S")
 
-private data class RecItem(val emoji: String, val title: String, val when_: String, val meta: String, val tint: Color)
+/** 0x25 multi-sport type → (name, emoji). Vendor step classes: 0=walk, 1=run, 8=bike. */
+private fun sportLabel(type: Int): Pair<String, String> = when (type) {
+    0 -> "Walk" to "🚶"
+    1 -> "Run" to "🏃"
+    2 -> "Jogging" to "🏃"
+    3 -> "Hiking" to "🥾"
+    4 -> "Trail Run" to "🏃"
+    5 -> "Treadmill" to "🏃"
+    6 -> "Indoor Run" to "🏃"
+    7 -> "Fitness" to "🏋️"
+    8 -> "Cycling" to "🚴"
+    9 -> "Indoor Cycling" to "🚴"
+    10 -> "Swimming" to "🏊"
+    11 -> "Rowing" to "🚣"
+    12 -> "Jump Rope" to "🪢"
+    13 -> "Yoga" to "🧘"
+    14 -> "Strength" to "🏋️"
+    15 -> "Elliptical" to "🏃"
+    else -> "Sport $type" to "🏅"
+}
 
-private fun defaultRecs(): List<RecItem> = listOf(
-    RecItem("🏃", "Outdoor Run", "Yesterday · 18:20", "5.24 km · 32:10", AccentOrange),
-    RecItem("🚶", "Walking", "Dec 4 · 07:15", "3.10 km · 41:02", AccentGreen),
-    RecItem("🚴", "Cycling", "Dec 2 · 17:40", "12.6 km · 38:44", AccentBlue),
-)
+private fun isNotificationListenerOn(context: android.content.Context): Boolean {
+    return try {
+        val flat = AndroidSettings.Secure.getString(
+            context.contentResolver,
+            "enabled_notification_listeners",
+        )
+        !flat.isNullOrBlank() && flat.contains(context.packageName)
+    } catch (_: Throwable) {
+        false
+    }
+}
 
 @Composable
 fun RootNav(app: SmartwatchApp) {
+    val permsDone by app.settings.permsDone.collectAsState()
     var route by remember { mutableStateOf("home") }
+    var openedSportRec by remember { mutableStateOf<Triple<Long, Int, Int>?>(null) }
     val themeMode by app.settings.themeMode.collectAsState()
     val dark = when (themeMode) {
         "dark" -> true
@@ -207,6 +240,15 @@ fun RootNav(app: SmartwatchApp) {
 
     CompositionLocalProvider(LocalAppDark provides dark) {
         Box(Modifier.fillMaxSize().background(pageBg())) {
+            if (!permsDone) {
+                val act = LocalView.current.context as? Activity
+                PermissionScreen(
+                    onDone = {
+                        app.settings.setPermsDone(true)
+                        (act as? com.smartwatch.app.MainActivity)?.onPermissionsChanged()
+                    },
+                )
+            } else {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (route) {
@@ -232,7 +274,11 @@ fun RootNav(app: SmartwatchApp) {
                                 runAvg = "—"; runMax = "—"; runMin = "—"
                                 route = "run"
                             },
-                            onOpenRec = { route = "exdetail" }, // demo records labeled in list
+                            onOpenWeekRec = { route = "exdetail" },
+                            onOpenSportRec = { rec ->
+                                openedSportRec = rec
+                                route = "recdetail"
+                            },
                         )
                         "device" -> DeviceScreen(app, onGo = { route = it })
                         "raise" -> RaiseScreen(onBack = { route = "device" })
@@ -270,6 +316,10 @@ fun RootNav(app: SmartwatchApp) {
                             avg = runAvg,
                             onBack = { route = "sport" },
                         )
+                        "recdetail" -> RecDetailScreen(
+                            rec = openedSportRec,
+                            onBack = { route = "sport" },
+                        )
                         else -> HomeScreen(app, empty = false, onGo = { route = it })
                     }
                 }
@@ -284,7 +334,249 @@ fun RootNav(app: SmartwatchApp) {
                     )
                 }
             }
+            } // end !permsDone else
         }
+    }
+}
+
+// ───────────────────────── PRE-ENTRY PERMISSIONS (Gadgetbridge-style) ─────────────────────────
+
+@Composable
+private fun PermissionScreen(onDone: () -> Unit) {
+    val context = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    fun refresh() { tick++ }
+
+    val btOk = remember(tick) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) ==
+            PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+    val notifOk = remember(tick) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+    val phoneOk = remember(tick) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+    val listenerOk = remember(tick) { isNotificationListenerOn(context) }
+
+    val runtimeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        refresh()
+        (context as? com.smartwatch.app.MainActivity)?.onPermissionsChanged()
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        // Header matches entry page (S logo + title)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(30.dp).background(AccentAmber, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Text("S", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF16161A)) }
+            Spacer(Modifier.width(8.dp))
+            Text("Smartwatch", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = txtColor())
+        }
+        Text(
+            "Enable permissions so the app can find your watch,\nnotify you, and show call alerts.",
+            fontSize = 13.sp,
+            color = mutColor(),
+            modifier = Modifier.padding(horizontal = 18.dp),
+            lineHeight = 18.sp,
+        )
+
+        SectionTitle("Required access")
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Column {
+                PermRow(
+                    emoji = "📶",
+                    title = "Nearby devices",
+                    desc = "Scan & connect to your smartwatch (Bluetooth)",
+                    ok = btOk,
+                    onEnable = {
+                        runtimeLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.BLUETOOTH_SCAN,
+                                Manifest.permission.BLUETOOTH_CONNECT,
+                            ),
+                        )
+                    },
+                )
+                PermRow(
+                    emoji = "🔔",
+                    title = "Notifications",
+                    desc = "Push phone alerts to the watch",
+                    ok = notifOk,
+                    onEnable = {
+                        runtimeLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                    },
+                )
+                PermRow(
+                    emoji = "📞",
+                    title = "Phone state",
+                    desc = "Show incoming calls on the watch",
+                    ok = phoneOk,
+                    onEnable = {
+                        runtimeLauncher.launch(arrayOf(Manifest.permission.READ_PHONE_STATE))
+                    },
+                )
+                PermRow(
+                    emoji = "📋",
+                    title = "Notification access",
+                    desc = "Read notifications to forward to the watch",
+                    ok = listenerOk,
+                    onEnable = {
+                        val i = android.content.Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(i)
+                    },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        val allOk = btOk && notifOk && phoneOk && listenerOk
+        ActChip(if (allOk) "Continue" else "Continue anyway") { onDone() }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (allOk) "All set — tap to open the app"
+            else "You can grant the rest later in system settings",
+            fontSize = 12.sp,
+            color = mutColor(),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        )
+        Spacer(Modifier.height(28.dp))
+    }
+}
+
+@Composable
+private fun PermRow(
+    emoji: String,
+    title: String,
+    desc: String,
+    ok: Boolean,
+    onEnable: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(38.dp)
+                .background(
+                    if (ok) AccentGreen.copy(alpha = 0.15f) else AccentAmber.copy(alpha = 0.15f),
+                    RoundedCornerShape(10.dp),
+                ),
+            contentAlignment = Alignment.Center,
+        ) { Text(emoji, fontSize = 17.sp) }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = txtColor())
+            Text(desc, fontSize = 11.5.sp, color = mutColor(), lineHeight = 15.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        if (ok) {
+            Text("✓ Granted", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AccentGreen)
+        } else {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(AccentAmber)
+                    .clickable { onEnable() }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    "Enable",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF16161A),
+                )
+            }
+        }
+    }
+}
+
+// ───────────────────────── SPORT RECORD DETAIL (from 0x25 samples) ─────────────────────────
+
+@Composable
+private fun RecDetailScreen(rec: Triple<Long, Int, Int>?, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader("Exercise details", onBack = onBack)
+        if (rec == null) {
+            Text(
+                "No record selected",
+                fontSize = 13.sp,
+                color = mutColor(),
+                modifier = Modifier.padding(18.dp),
+            )
+            return@Column
+        }
+        val (ts, type, value) = rec
+        val (sName, sEmoji) = sportLabel(type)
+        val when_ = remember(ts) {
+            java.text.SimpleDateFormat("EEEE · MMM d, HH:mm", java.util.Locale.getDefault())
+                .format(java.util.Date(ts * 1000))
+        }
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF1A2230)),
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text("$sEmoji $sName", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(when_, fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    HeroStat("$value", "sample", AccentBlue)
+                    HeroStat(sName.take(3).uppercase(), "type", Color(0xFFF87171))
+                    HeroStat("1 min", "window")
+                    HeroStat("0x25", "source")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("About this sample", fontWeight = FontWeight.SemiBold, color = txtColor())
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Type $type is the watch multi-sport code for $sName " +
+                        "(vendor: 0=walk, 1=run, 8=cycle). Each row is one minute of activity " +
+                        "pulled from the watch (opcode 0x25).",
+                    fontSize = 13.sp,
+                    color = mutColor(),
+                    lineHeight = 18.sp,
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -618,7 +910,8 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
 private fun SportScreen(
     app: SmartwatchApp,
     onOpenSport: (SportMode) -> Unit,
-    onOpenRec: () -> Unit,
+    onOpenWeekRec: () -> Unit,
+    onOpenSportRec: (Triple<Long, Int, Int>) -> Unit,
 ) {
     val stepsWeek = app.keepFit.stepsWeek.collectAsState().value
     val stepsToday = app.keepFit.stepsToday.collectAsState().value
@@ -683,7 +976,7 @@ private fun SportScreen(
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(6.dp))
-                                    .clickable { onOpenRec() },
+                                    .clickable { onOpenWeekRec() },
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Bottom,
                             ) {
@@ -726,19 +1019,33 @@ private fun SportScreen(
                         Text("${sportHist.size} samples", fontSize = 12.sp, color = mutColor())
                     }
                     Spacer(Modifier.height(10.dp))
-                    sportHist.takeLast(5).reversed().forEach { (ts, type, value) ->
+                    sportHist.takeLast(5).reversed().forEach { rec ->
+                        val (ts, type, value) = rec
+                        val (sName, sEmoji) = sportLabel(type)
                         val t = remember(ts) {
                             java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
                                 .format(java.util.Date(ts * 1000))
                         }
                         Row(
-                            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onOpenSportRec(rec) }
+                                .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(t, fontSize = 12.sp, color = mutColor(), modifier = Modifier.weight(1f))
-                            Text("type $type", fontSize = 12.sp, color = txtColor())
+                            Box(
+                                Modifier
+                                    .size(36.dp)
+                                    .background(AccentBlue.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(sEmoji, fontSize = 16.sp) }
                             Spacer(Modifier.width(10.dp))
-                            Text("$value", fontSize = 12.sp, color = AccentBlue)
+                            Column(Modifier.weight(1f)) {
+                                Text(sName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = txtColor())
+                                Text(t, fontSize = 11.5.sp, color = mutColor())
+                            }
+                            Text("$value", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AccentBlue)
                         }
                     }
                 }
@@ -796,45 +1103,6 @@ private fun SportScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = cardColor()),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("🗂 ", fontSize = 14.sp)
-                    Text(
-                        "Recent Records · Demo",
-                        fontWeight = FontWeight.SemiBold,
-                        color = txtColor(),
-                        fontSize = 15.sp,
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                defaultRecs().forEach { r ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onOpenRec() }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(36.dp).background(r.tint.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(r.emoji, fontSize = 16.sp) }
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(r.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = txtColor())
-                            Text(r.when_, fontSize = 11.5.sp, color = mutColor())
-                        }
-                        Text(r.meta, fontSize = 11.sp, color = mutColor(), textAlign = TextAlign.End)
-                    }
-                }
-            }
-        }
         Spacer(Modifier.height(24.dp))
     }
 }

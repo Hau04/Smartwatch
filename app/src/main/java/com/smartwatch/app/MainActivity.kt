@@ -4,7 +4,6 @@ import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
@@ -20,12 +19,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var cellular: CellularCallMonitor
     private lateinit var actions: DeviceActionDispatcher
 
-    private val permissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { perms ->
-            if (perms[Manifest.permission.READ_PHONE_STATE] == true) {
-                cellular.start(this)
-            }
+    /** Called from the pre-entry permission screen after runtime grants. */
+    fun onPermissionsChanged() {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(
+                this, Manifest.permission.READ_PHONE_STATE
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            cellular.start(this)
         }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,14 +36,8 @@ class MainActivity : ComponentActivity() {
         actions = DeviceActionDispatcher(app)
         actions.attach(this)
 
-        permissionLauncher.launch(
-            arrayOf(
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.READ_PHONE_STATE,
-                Manifest.permission.POST_NOTIFICATIONS,
-            )
-        )
+        // Runtime permissions are requested from the pre-entry PermissionScreen
+        // (Gadgetbridge-style), not automatically here.
 
         setContent {
             val themeMode by app.settings.themeMode.collectAsState()
