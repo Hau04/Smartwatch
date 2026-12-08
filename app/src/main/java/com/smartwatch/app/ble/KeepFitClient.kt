@@ -366,7 +366,13 @@ class KeepFitClient(private val context: Context) {
             p.isEmpty() -> Unit
             p[0] == Packets.OP_DEVICE_ACTION.toByte() && p.size > 1 -> {
                 val action = p[1].toInt() and 0xFF
+                log("deviceAction=$action")
                 _deviceActions.tryEmit(action)
+            }
+            p[0] == 0x49.toByte() -> {
+                // Watch asks for phone volume (onGetPhoneVolume) — reply with mirror.
+                log("rx volume-ask 0x49")
+                _packets.tryEmit(p)
             }
             p[0] == Packets.OP_PING.toByte() -> {
                 lastPing = System.currentTimeMillis()

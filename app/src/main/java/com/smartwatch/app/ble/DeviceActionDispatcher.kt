@@ -1,6 +1,12 @@
 package com.smartwatch.app.ble
 
 import android.app.Activity
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -73,6 +79,51 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
                     app.keepFit.sendAsync(Packets.volume(cur, maxV, cur, maxV))
                 }
             }
+        }
+        // Answer watch volume-ask (rx 0x49) + keep classic HFP up (watch music/find gate on it).
+        scope.launch {
+            app.keepFit.packets.collect { p ->
+                if (p.isNotEmpty() && p[0] == 0x49.toByte()) {
+                    sendVolumeMirror()
+                }
+            }
+        }
+        scope.launch {
+            app.keepFit.state.collect { st ->
+                if (st == LinkState.READY) connectClassicHfp(app)
+            }
+        }
+    }
+
+    /** Watch music/find UI shows "BT not connected" unless classic HFP is up. */
+    private fun connectClassicHfp(app: SmartwatchApp) {
+        try {
+            val bm = app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return
+            val addr = app.settings.watchAddr.value
+            if (addr.isNullOrBlank()) return
+            val dev = bm.adapter.getRemoteDevice(addr)
+            bm.adapter.getProfileProxy(app, object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                    try {
+                        if (profile == BluetoothProfile.HEADSET) {
+                            val hs = proxy as BluetoothHeadset
+                            if (!hs.isConnected(dev)) {
+                                hs.connect(dev)
+                                Log.i("DeviceAction", "HFP connect requested $addr")
+                            } else {
+                                Log.i("DeviceAction", "HFP already connected")
+                            }
+                        }
+                    } catch (t: Throwable) {
+                        Log.w("DeviceAction", "HFP connect failed: $t")
+                    } finally {
+                        try { bm.adapter.closeProfileProxy(BluetoothProfile.HEADSET, proxy) } catch (_: Throwable) {}
+                    }
+                }
+                override fun onServiceDisconnected(profile: Int) {}
+            }, BluetoothProfile.HEADSET)
+        } catch (t: Throwable) {
+            Log.w("DeviceAction", "connectClassicHfp failed: $t")
         }
     }
 
