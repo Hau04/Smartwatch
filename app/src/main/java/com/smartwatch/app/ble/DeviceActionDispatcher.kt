@@ -12,7 +12,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.Vibrator
 import android.provider.MediaStore
-import android.provider.RingtoneManager
 import android.util.Log
 import android.view.KeyEvent
 import com.smartwatch.app.SmartwatchApp
@@ -196,7 +195,7 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
                         .build(),
                 )
                 mp.isLooping = true
-                val uri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                val uri: Uri = android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
                 mp.setDataSource(app, uri)
                 mp.prepare()
                 mp.start()
