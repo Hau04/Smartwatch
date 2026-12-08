@@ -658,17 +658,18 @@ class KeepFitClient(private val context: Context) {
             // or multi-packet pushes (alarm 0x0D+0x1C) silently drop the rest.
             val done = kotlinx.coroutines.CompletableDeferred<Int>()
             writePending = done
-            val ok: Boolean = try {
+            var ok = true
+            try {
                 if (Build.VERSION.SDK_INT >= 33) {
-                    g.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+                    ok = g.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
                 } else {
                     @Suppress("DEPRECATION")
                     ch.value = data
                     ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                    g.writeCharacteristic(ch)
+                    ok = g.writeCharacteristic(ch)
                 }
             } catch (_: Exception) {
-                false
+                ok = false
             }
             if (!ok) {
                 // fall back to write-without-response
