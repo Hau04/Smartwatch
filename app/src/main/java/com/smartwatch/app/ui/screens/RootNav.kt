@@ -869,6 +869,7 @@ private fun SessionRow(s: SportSession) {
     }
 }
 
+@Composable
 private fun BottomNav(current: String, onGo: (String) -> Unit) {
     val items = listOf(
         Triple("home", "🏠", "Home"),

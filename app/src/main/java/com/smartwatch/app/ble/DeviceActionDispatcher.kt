@@ -12,9 +12,9 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.Vibrator
 import android.provider.MediaStore
+import android.provider.RingtoneManager
 import android.util.Log
 import android.view.KeyEvent
-import com.smartwatch.app.Packets
 import com.smartwatch.app.SmartwatchApp
 import com.smartwatch.app.camera.CameraShutterService
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -54,14 +53,12 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
             app.keepFit.deviceActions.collectLatest { action -> handle(action) }
         }
         scope.launch {
-            app.keepFit.state
-                .distinctUntilChanged()
-                .collectLatest { st ->
-                    if (st == LinkState.READY) {
-                        sendVolumeMirror()
-                        pushScreenLightTime()
-                    }
+            app.keepFit.state.collectLatest { st ->
+                if (st == LinkState.READY) {
+                    sendVolumeMirror()
+                    pushScreenLightTime()
                 }
+            }
         }
         // Mirror volume while READY (music controller on watch needs 0x49).
         scope.launch {
@@ -129,23 +126,27 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
 
     /** Watch music buttons → phone media keys (JYou dispatches KEYCODE_MEDIA_*). */
     private fun handleMusicAction(action: Int) {
-        val keyCode = when (action) {
-            16 -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
-            32 -> KeyEvent.KEYCODE_MEDIA_NEXT
-            64 -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
-            68 -> KeyEvent.KEYCODE_MEDIA_VOLUME_UP
-            69 -> KeyEvent.KEYCODE_MEDIA_VOLUME_DOWN
-            70 -> KeyEvent.KEYCODE_MEDIA_STOP
-            else -> return
-        }
         try {
             val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+            when (action) {
+                68 -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+                69 -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
+                else -> {
+                    val keyCode = when (action) {
+                        16 -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                        32 -> KeyEvent.KEYCODE_MEDIA_NEXT
+                        64 -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                        70 -> KeyEvent.KEYCODE_MEDIA_STOP
+                        else -> return
+                    }
+                    am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+                    am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+                }
+            }
+            Log.i("DeviceAction", "music action=$action")
         } catch (t: Throwable) {
-            injectMediaKey(keyCode)
+            Log.w("DeviceAction", "music action failed action=$action: $t")
         }
-        Log.i("DeviceAction", "music action=$action keyCode=$keyCode")
     }
 
     private fun injectMediaKey(keyCode: Int) {
@@ -191,13 +192,11 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
                 mp.setAudioAttributes(
                     android.media.AudioAttributes.Builder()
                         .setUsage(android.media.AudioAttributes.USAGE_ALARM)
-                        .setContentType(android.media.AudioContentType.SONIFICATION)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )
                 mp.isLooping = true
-                val uri: Uri = android.provider.RingtoneManager.getDefaultUri(
-                    android.provider.RingtoneManager.TYPE_NOTIFICATION,
-                )
+                val uri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
                 mp.setDataSource(app, uri)
                 mp.prepare()
                 mp.start()
