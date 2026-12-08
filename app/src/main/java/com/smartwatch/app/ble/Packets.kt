@@ -237,21 +237,32 @@ object Packets {
         nightStartH, nightStartM, nightEndH, nightEndM,
     )
 
-    fun sedentary(snoozeSec: Int, startH: Int, startM: Int, endH: Int, endM: Int): ByteArray {
-        val s = u32le(snoozeSec)
+    /**
+     * setIdleTime — vendor JYouPro: `setIdleTime(snooze * 60, …)` i.e. period in **seconds**.
+     * `periodMin == 0` disables. Window is hours/minutes.
+     */
+    fun sedentary(periodMin: Int, startH: Int, startM: Int, endH: Int, endM: Int): ByteArray {
+        val secs = (if (periodMin <= 0) 0 else periodMin * 60)
+        val s = u32le(secs)
         return pkt(OP_IDLE, s[0].toInt(), s[1].toInt(), s[2].toInt(), s[3].toInt(), startH, startM, endH, endM)
     }
 
+    /**
+     * setReminder — vendor: `setReminder(snooze * 60, sh, sm, eh, em, type, type)`.
+     * Last two payload bytes are **type** (1=drink, 2=medicine), not type+0.
+     * `periodMin == 0` disables.
+     */
     fun reminder(
-        snoozeSec: Int,
+        periodMin: Int,
         startH: Int, startM: Int, endH: Int, endM: Int,
         type: Int, // 1=drink 2=medicine
     ): ByteArray {
-        val s = u32le(snoozeSec)
+        val secs = (if (periodMin <= 0) 0 else periodMin * 60)
+        val s = u32le(secs)
         return pkt(
             OP_REMINDER,
             s[0].toInt(), s[1].toInt(), s[2].toInt(), s[3].toInt(),
-            startH, startM, endH, endM, type, 0,
+            startH, startM, endH, endM, type, type,
         )
     }
 
@@ -356,17 +367,12 @@ object Packets {
             if (days[6]) 1 else 0,
             if (single) 1 else 0,
         )
+        // JYouPro setNormalAlarm0: content only when label non-empty (length 0 → nPiece 0, no 0x1C)
         if (label.isEmpty()) return listOf(main)
-        // JYouPro setNormalAlarm0: [0x1C, (end<<7)|(chunk<<4)|id, text…] up to 3 chunks of 18 B
+        // [0x1C, (end<<7)|(chunk<<4)|id, text…] up to 3 chunks of 18 B
         val bytes = label.encodeToByteArray().take(54)
         val out = mutableListOf(main)
-        if (bytes.isEmpty()) {
-            val c = ByteArray(20)
-            c[0] = OP_ALARM_CONTENT.toByte()
-            c[1] = ((1 shl 7) or id).toByte() // end + chunk 0 + id
-            out += c
-            return out
-        }
+        if (bytes.isEmpty()) return out
         val nPiece = (bytes.size + 17) / 18
         var off = 0
         for (chunk in 0 until nPiece) {

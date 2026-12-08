@@ -1447,7 +1447,7 @@ private fun SedentaryScreen(app: SmartwatchApp, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
             SyncChip(if (synced) "Synced ✓" else "Sync to watch") {
                 scope.launch {
-                    // 0x08: period minutes u32le + window (period 0 = off)
+                    // 0x08: Packets.sedentary converts min→s (vendor snooze*60); 0 = off
                     val mins = if (cfg.en) cfg.period else 0
                     app.keepFit.send(Packets.sedentary(mins, cfg.sh, cfg.sm, cfg.eh, cfg.em))
                     synced = true
@@ -1587,7 +1587,7 @@ private fun DrinkMedicineScreen(app: SmartwatchApp, onBack: () -> Unit) {
 
     fun push(type: Int, c: ReminderCfg, done: (Boolean) -> Unit) {
         scope.launch {
-            // 0x31: period minutes u32le + window + type (1=drink 2=medicine); 0 = off
+            // 0x31: Packets.reminder converts min→s; last bytes type,type; 0 = off
             val mins = if (c.en) c.period else 0
             app.keepFit.send(Packets.reminder(mins, c.sh, c.sm, c.eh, c.em, type = type))
             done(true)

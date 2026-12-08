@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -38,6 +39,8 @@ class KeepFitClient(private val context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeMutex = Mutex()
+    /** Completes when onCharacteristicWrite fires for the in-flight TX. */
+    private var writePending: kotlinx.coroutines.CompletableDeferred<Int>? = null
 
     /** File log — Honor encrypts logcat (HKS), so callbacks are traced to disk. */
     private fun log(msg: String) {
@@ -315,6 +318,8 @@ class KeepFitClient(private val context: Context) {
 
         override fun onCharacteristicWrite(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
             log("charWrite ${characteristic.uuid} status=$status")
+            writePending?.complete(status)
+            writePending = null
         }
 
         override fun onCharacteristicChanged(
@@ -649,7 +654,11 @@ class KeepFitClient(private val context: Context) {
         val g = gatt ?: return
         val ch = txChar ?: return
         writeMutex.withLock {
-            try {
+            // One outstanding GATT write at a time — wait for onCharacteristicWrite
+            // or multi-packet pushes (alarm 0x0D+0x1C) silently drop the rest.
+            val done = kotlinx.coroutines.CompletableDeferred<Int>()
+            writePending = done
+            val ok: Boolean = try {
                 if (Build.VERSION.SDK_INT >= 33) {
                     g.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
                 } else {
@@ -659,7 +668,10 @@ class KeepFitClient(private val context: Context) {
                     g.writeCharacteristic(ch)
                 }
             } catch (_: Exception) {
-                // retry without response
+                false
+            }
+            if (!ok) {
+                // fall back to write-without-response
                 try {
                     if (Build.VERSION.SDK_INT >= 33) {
                         g.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
@@ -669,8 +681,16 @@ class KeepFitClient(private val context: Context) {
                         ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                         g.writeCharacteristic(ch)
                     }
+                    // no completion callback expected for NO_RESPONSE on some stacks
+                    writePending = null
+                    kotlinx.coroutines.delay(20)
                 } catch (_: Exception) {
+                    writePending = null
                 }
+            } else {
+                // Wait up to 800ms for the write to finish before next packet
+                withTimeoutOrNull(800) { done.await() }
+                if (writePending === done) writePending = null
             }
         }
     }
