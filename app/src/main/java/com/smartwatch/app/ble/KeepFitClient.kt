@@ -315,6 +315,8 @@ class KeepFitClient(private val context: Context) {
                 // Defer history pull: 28 day-cmds right after READY make the watch
                 // drop the first 0x14 (HR test Start appeared dead until SpO2 "woke" it).
                 kotlinx.coroutines.delay(2500)
+                // First 0x0B can be lost in the READY burst — retry once if still blank.
+                if (_battery.value == null) send(Packets.battery())
                 _sleepDeep.value = 0
                 _sleepLight.value = 0
                 _sleepAwake.value = 0
@@ -325,6 +327,9 @@ class KeepFitClient(private val context: Context) {
                     send(Packets.requestDay("sport", d))
                     kotlinx.coroutines.delay(120)
                 }
+                // Home chips: re-pull status once history is in (battery may have been dropped).
+                if (_battery.value == null) send(Packets.battery())
+                if (_featureMask.value == null) send(Packets.featureBits())
             }
         }
 
@@ -711,6 +716,18 @@ class KeepFitClient(private val context: Context) {
 
     fun sendAsync(data: ByteArray) {
         scope.launch { send(data) }
+    }
+
+    /** Re-query Home chips (battery / features / today) without tearing down the link. */
+    fun refreshStatus() {
+        scope.launch {
+            try {
+                send(Packets.battery())
+                send(Packets.featureBits())
+                send(Packets.curSport())
+            } catch (_: Exception) {
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")

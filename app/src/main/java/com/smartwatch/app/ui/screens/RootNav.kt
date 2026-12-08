@@ -893,8 +893,17 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                             Toast.makeText(context, "Time synced → watch", Toast.LENGTH_SHORT).show()
                         }
                         HomeAct("Reconnect") {
-                            app.settings.watchAddr.value?.let { app.keepFit.connect(it) }
-                            Toast.makeText(context, "Connecting…", Toast.LENGTH_SHORT).show()
+                            val addr = app.settings.watchAddr.value
+                            if (addr.isNullOrBlank()) {
+                                Toast.makeText(context, "No watch paired", Toast.LENGTH_SHORT).show()
+                            } else if (state == LinkState.DISCONNECTED) {
+                                app.keepFit.connect(addr)
+                                Toast.makeText(context, "Connecting…", Toast.LENGTH_SHORT).show()
+                            } else {
+                                // Already linked: connect() no-ops — re-query chips instead.
+                                app.keepFit.refreshStatus()
+                                Toast.makeText(context, "Refreshing status…", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
                 }
