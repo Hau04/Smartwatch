@@ -658,20 +658,16 @@ class KeepFitClient(private val context: Context) {
             // or multi-packet pushes (alarm 0x0D+0x1C) silently drop the rest.
             val done = kotlinx.coroutines.CompletableDeferred<Int>()
             writePending = done
-            var ok = true
             try {
                 if (Build.VERSION.SDK_INT >= 33) {
-                    ok = g.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+                    g.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
                 } else {
                     @Suppress("DEPRECATION")
                     ch.value = data
                     ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                    ok = g.writeCharacteristic(ch)
+                    g.writeCharacteristic(ch)
                 }
             } catch (_: Exception) {
-                ok = false
-            }
-            if (!ok) {
                 // fall back to write-without-response
                 try {
                     if (Build.VERSION.SDK_INT >= 33) {
@@ -682,17 +678,17 @@ class KeepFitClient(private val context: Context) {
                         ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                         g.writeCharacteristic(ch)
                     }
-                    // no completion callback expected for NO_RESPONSE on some stacks
                     writePending = null
                     kotlinx.coroutines.delay(20)
+                    return
                 } catch (_: Exception) {
                     writePending = null
+                    return
                 }
-            } else {
-                // Wait up to 800ms for the write to finish before next packet
-                withTimeoutOrNull(800) { done.await() }
-                if (writePending === done) writePending = null
             }
+            // Wait up to 800ms for onCharacteristicWrite before next packet
+            withTimeoutOrNull(800) { done.await() }
+            if (writePending === done) writePending = null
         }
     }
 
