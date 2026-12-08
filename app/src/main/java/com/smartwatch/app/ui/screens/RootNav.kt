@@ -2031,19 +2031,23 @@ private fun HrTestStage(app: SmartwatchApp, hr: Int?) {
         ActChip(if (measuring) "Stop" else "Start test") {
             if (!measuring) {
                 elapsed = 0
+                // Flip button immediately — watch takes a fews to emit first 0x14 bpm
+                val startedAt = System.currentTimeMillis()
+                app.keepFit.hrTestStarted()
                 // Close any stuck page first, then open — retries if watch was busy
                 scope.launch {
                     app.keepFit.send(Packets.hrLive(false))
                     delay(120)
                     app.keepFit.send(Packets.hrLive(true))
                     delay(400)
-                    // If watch never acked (no 0x14 yet), poke again
-                    if (!app.keepFit.hrMeasuring.value) {
+                    // If no real 0x14 sample since tap, poke again
+                    if (!app.keepFit.hasHrSampleSince(startedAt)) {
                         app.keepFit.send(Packets.hrLive(true))
                     }
                     app.keepFit.send(Packets.autoHr(true, 1))
                 }
             } else {
+                app.keepFit.hrTestStopped()
                 app.keepFit.sendAsync(Packets.hrLive(false))
                 app.keepFit.sendAsync(Packets.autoHr(false))
             }

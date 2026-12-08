@@ -103,6 +103,22 @@ class KeepFitClient(private val context: Context) {
     val hrMeasuring: StateFlow<Boolean> = _hrMeasuring.asStateFlow()
     /** ms epoch of last valid 0x14 bpm — watchdog clears measuring if stream dies. */
     @Volatile private var lastHrSampleAt = 0L
+    /** ms epoch when UI started an HR test (optimistic measuring; watchdog anchors here too). */
+    @Volatile private var hrSessionStartAt = 0L
+
+    /** UI tapped Start: flip button now; watchdog clears if no 0x14 sample within 12s. */
+    fun hrTestStarted() {
+        hrSessionStartAt = System.currentTimeMillis()
+        _hrMeasuring.value = true
+    }
+
+    /** UI tapped Stop: flip button now; 0x15 ack also clears. */
+    fun hrTestStopped() {
+        _hrMeasuring.value = false
+    }
+
+    /** True if a real 0x14 bpm sample arrived at/after [t] (for start-poke retry). */
+    fun hasHrSampleSince(t: Long): Boolean = lastHrSampleAt >= t
 
     /** Watch → phone device-actions (opcode 0x06, byte1 = action int). */
     private val _deviceActions = MutableSharedFlow<Int>(extraBufferCapacity = 16)
@@ -628,12 +644,13 @@ class KeepFitClient(private val context: Context) {
         keepaliveJob = scope.launch {
             while (true) {
                 delay(2_000)
-                // HR measure watchdog: watch finished / stream died without 0x15
-                if (_hrMeasuring.value &&
-                    lastHrSampleAt > 0 &&
-                    System.currentTimeMillis() - lastHrSampleAt > 12_000
-                ) {
-                    _hrMeasuring.value = false
+                // HR measure watchdog: watch finished / stream died without 0x15.
+                // Anchor = latest of real sample or UI session start (optimistic start).
+                if (_hrMeasuring.value) {
+                    val anchor = if (lastHrSampleAt > hrSessionStartAt) lastHrSampleAt else hrSessionStartAt
+                    if (anchor > 0 && System.currentTimeMillis() - anchor > 12_000) {
+                        _hrMeasuring.value = false
+                    }
                 }
                 delay(28_000)
                 try {
