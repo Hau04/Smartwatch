@@ -93,37 +93,66 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
         }
     }
 
-    /** Watch music/find UI shows "BT not connected" unless classic HFP is up. */
+    private fun dlog(msg: String) {
+        Log.i("DeviceAction", msg)
+        try {
+            val f = java.io.File(app.getExternalFilesDir(null) ?: app.filesDir, "keepfit.log")
+            f.appendText("${System.currentTimeMillis()} $msg\n")
+        } catch (_: Throwable) {}
+    }
+
+    /**
+     * Watch music/find UI shows "BT not connected" unless classic BT is up.
+     * Dual-mode: LE = …:7A (bonded DUAL), Classic HFP/A2DP radio often …:2F.
+     * Try both MACs × (HEADSET + A2DP), force connection policy ALLOWED.
+     */
     private fun connectClassicHfp(app: SmartwatchApp) {
         try {
             val bm = app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return
-            val addr = app.settings.watchAddr.value
-            if (addr.isNullOrBlank()) return
-            val dev = bm.adapter.getRemoteDevice(addr)
-            bm.adapter.getProfileProxy(app, object : BluetoothProfile.ServiceListener {
-                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    try {
-                        if (profile == BluetoothProfile.HEADSET) {
-                            val state = proxy.getConnectionState(dev)
-                            if (state == BluetoothProfile.STATE_CONNECTED) {
-                                Log.i("DeviceAction", "HFP already connected")
-                            } else {
-                                // BluetoothHeadset.connect is @hide — reflect.
-                                val m = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
-                                m.invoke(proxy, dev)
-                                Log.i("DeviceAction", "HFP connect requested $addr state=$state")
+            val leAddr = app.settings.watchAddr.value ?: return
+            if (leAddr.isBlank()) return
+            // Classic twin: same OUI, last byte 0x7A → 0x2F (JYou dual-mode RE).
+            val classicAddr = try {
+                val parts = leAddr.split(":")
+                if (parts.size == 6 && parts[5].equals("7A", ignoreCase = true)) {
+                    parts.take(5).joinToString(":") + ":2F"
+                } else leAddr
+            } catch (_: Throwable) { leAddr }
+            val addrs = listOf(leAddr, classicAddr).distinct()
+            dlog("classic connect addrs=$addrs")
+            for (a in addrs) {
+                val dev = try { bm.adapter.getRemoteDevice(a) } catch (_: Throwable) { continue }
+                for (pf in intArrayOf(BluetoothProfile.HEADSET, BluetoothProfile.A2DP)) {
+                    bm.adapter.getProfileProxy(app, object : BluetoothProfile.ServiceListener {
+                        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                            try {
+                                // Force ALLOWED (100) — watch may show A2DP policy -1/unknown.
+                                try {
+                                    val setPol = proxy.javaClass.getMethod(
+                                        "setConnectionPolicy", BluetoothDevice::class.java, Int::class.javaPrimitiveType!!
+                                    )
+                                    setPol.invoke(proxy, dev, 100)
+                                } catch (_: Throwable) {}
+                                val state = proxy.getConnectionState(dev)
+                                if (state == BluetoothProfile.STATE_CONNECTED) {
+                                    dlog("pf=$profile $a already connected")
+                                } else {
+                                    val m = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
+                                    val ok = m.invoke(proxy, dev)
+                                    dlog("pf=$profile $a connect() state=$state ok=$ok")
+                                }
+                            } catch (t: Throwable) {
+                                dlog("pf=$profile $a failed: $t")
+                            } finally {
+                                try { bm.adapter.closeProfileProxy(profile, proxy) } catch (_: Throwable) {}
                             }
                         }
-                    } catch (t: Throwable) {
-                        Log.w("DeviceAction", "HFP connect failed: $t")
-                    } finally {
-                        try { bm.adapter.closeProfileProxy(BluetoothProfile.HEADSET, proxy) } catch (_: Throwable) {}
-                    }
+                        override fun onServiceDisconnected(profile: Int) {}
+                    }, pf)
                 }
-                override fun onServiceDisconnected(profile: Int) {}
-            }, BluetoothProfile.HEADSET)
+            }
         } catch (t: Throwable) {
-            Log.w("DeviceAction", "connectClassicHfp failed: $t")
+            dlog("connectClassicHfp failed: $t")
         }
     }
 
