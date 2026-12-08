@@ -67,10 +67,10 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
                 app.keepFit.sendAsync(Packets.camera(false))
             }
             67 -> {
-                val tz = java.util.TimeZone.getDefault()
-                val offsetH = tz.getOffset(System.currentTimeMillis()) / 3_600_000
+                val offMs = java.util.TimeZone.getDefault()
+                    .getOffset(System.currentTimeMillis())
                 app.keepFit.sendAsync(
-                    Packets.timeSync(System.currentTimeMillis() / 1000, offsetH)
+                    Packets.timeSync(System.currentTimeMillis() / 1000, offMs)
                 )
             }
             68, 69 -> {

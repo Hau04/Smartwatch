@@ -90,6 +90,12 @@ class KeepFitClient(private val context: Context) {
     val spo2Avg: StateFlow<Int?> = _spo2Avg.asStateFlow()
     private val _spo2Measuring = MutableStateFlow(false)
     val spo2Measuring: StateFlow<Boolean> = _spo2Measuring.asStateFlow()
+    /** SpO2 history (utcSec → %) from 0x40 offline day pull. */
+    private val _spo2History = MutableStateFlow<List<Pair<Long, Int>>>(emptyList())
+    val spo2History: StateFlow<List<Pair<Long, Int>>> = _spo2History.asStateFlow()
+    /** Multi-sport minute samples (utcSec, type, value) from 0x25 day pull. */
+    private val _sportHistory = MutableStateFlow<List<Triple<Long, Int, Int>>>(emptyList())
+    val sportHistory: StateFlow<List<Triple<Long, Int, Int>>> = _sportHistory.asStateFlow()
     private val _hrMeasuring = MutableStateFlow(false)
     val hrMeasuring: StateFlow<Boolean> = _hrMeasuring.asStateFlow()
 
@@ -277,14 +283,27 @@ class KeepFitClient(private val context: Context) {
                 _state.value = LinkState.READY
                 log("READY")
                 startKeepalive()
+                // JYouPro: setDeviceTime right after connect (local wall-clock epoch)
+                val offMs = java.util.TimeZone.getDefault()
+                    .getOffset(System.currentTimeMillis())
+                send(Packets.timeSync(System.currentTimeMillis() / 1000, offMs))
                 send(Packets.battery())
                 send(Packets.featureBits())
                 // Pull watch-side records (JYouPro getDataByDay / getCurSportData)
                 send(Packets.curSport())
-                send(Packets.requestDay("steps", 0))
-                send(Packets.requestDay("hr", 0))
-                send(Packets.requestDay("activity", 0))
-                send(Packets.requestDay("activity", 1))
+                // Reset sleep tallies BEFORE pull so 0x11 rows land on zero
+                _sleepDeep.value = 0
+                _sleepLight.value = 0
+                _sleepAwake.value = 0
+                // Full history pull (vendor getDataByDay / offline):
+                // 0x10 → steps+sleep · 0x16 HR · 0x40 SpO2 · 0x25 multi-sport
+                for (d in 0..6) {
+                    send(Packets.requestDay("activity", d)) // 0x10: step-mins + 0x11 sleep
+                    send(Packets.requestDay("hr", d))
+                    send(Packets.requestDay("spo2", d))
+                    send(Packets.requestDay("sport", d))
+                    kotlinx.coroutines.delay(80) // pace watch — 4 ops/day
+                }
             }
         }
 
@@ -367,46 +386,90 @@ class KeepFitClient(private val context: Context) {
                 if (wk.isEmpty()) _stepsWeek.value = listOf(steps, 0, 0, 0, 0, 0, 0)
                 else { wk[0] = steps; _stepsWeek.value = wk }
             }
-            // getDataByDay steps (0x39): dayOffset @1, steps u32le @2 (best-effort; firmware variants)
-            p[0] == Packets.OP_STEPS_DAY.toByte() && p.size >= 6 -> {
-                val day = p[1].toInt() and 0xFF
-                val steps = leU32(p, 2)
-                if (day <= 6 && steps in 0..500_000) {
-                    val wk = if (_stepsWeek.value.size == 7) _stepsWeek.value.toMutableList() else MutableList(7) { 0 }
-                    wk[day] = steps
-                    _stepsWeek.value = wk
-                }
-            }
-            // HR history 0x16: dayOffset @1 then samples (bpm stream; capture bpm wherever 30..220)
-            p[0] == Packets.OP_HR_HISTORY.toByte() && p.size > 6 -> {
-                val day = p[1].toInt() and 0xFF
-                val samples = ArrayList<Pair<Long, Int>>()
-                var i = 2
-                val base = System.currentTimeMillis() / 1000 - day * 86400L
-                while (i + 1 < p.size) {
-                    val bpm = p[i].toInt() and 0xFF
-                    if (bpm in 30..220) samples += (base - (i * 60L)) to bpm
-                    i++
-                }
-                if (samples.isNotEmpty()) {
-                    _hrHistory.value = (_hrHistory.value + samples).sortedBy { it.first }.takeLast(1000)
-                }
-            }
-            // Activity/sleep day 0x10: parse minute rows if present (type=2 sleep via step field)
-            p[0] == Packets.OP_ACTIVITY.toByte() && p.size > 10 -> {
+            // Activity day 0x10: localSec u32le @1..4, 15×1-min step counts @5..19
+            p[0] == Packets.OP_ACTIVITY.toByte() && p.size >= 20 -> {
                 parseActivityDay(p)
             }
-            // SpO2 history 0x23/0x24 or live 0x3E push
-            (p[0] == 0x23.toByte() || p[0] == 0x24.toByte()) && p.size >= 6 -> {
-                val v = p[5].toInt() and 0xFF
-                if (v in 70..100) _spo2Avg.value = v
+            // Sleep day 0x11: same layout; bytes = stage codes (≥80 deep, ≥1 light, else awake)
+            p[0] == 0x11.toByte() && p.size >= 20 -> {
+                parseSleepDay(p)
             }
+            // SpO2 offline day 0x40: localSec u32le @1..4, 15×1-min SpO2% @5..19
+            p[0] == Packets.OP_SPO2_DAY.toByte() && p.size >= 20 -> {
+                parseSpo2Day(p)
+            }
+            // Multi-sport day 0x25: localSec u32le @1..4, 6 packed (type,value) samples @5..16 + type-hi @17..19
+            p[0] == Packets.OP_SPORT_DAY.toByte() && p.size >= 20 -> {
+                parseSportDay(p)
+            }
+            // HR history 0x16 — vendor framing (BluetoothLeService RX "16"):
+            //   F0 = day header (last block @6..7 LE) · AA = block header (block#@2, rows@7..8 LE)
+            //   A0 = row: localSec u32le @2..5, idx @6..7, 12×10s BPM @8..19
+            //        → two 1-min points: avg(@8..13) @ts, avg(@14..19) @ts+60
+            //   FF = end · 96 = fail
+            p[0] == Packets.OP_HR_HISTORY.toByte() && p.size >= 2 -> {
+                val sub = p[1].toInt() and 0xFF
+                when (sub) {
+                    0xA0 -> if (p.size >= 20) {
+                        val offMs = java.util.TimeZone.getDefault().rawOffset.toLong()
+                        val localSec = leU32(p, 2).toLong()
+                        val utc = localSec - offMs / 1000L
+                        fun avg(from: Int): Int {
+                            var sum = 0
+                            for (i in from until from + 6) sum += p[i].toInt() and 0xFF
+                            return (sum + 3) / 6
+                        }
+                        val hr1 = avg(8)
+                        val hr2 = avg(14)
+                        val samples = ArrayList<Pair<Long, Int>>(2)
+                        if (hr1 in 30..220) samples += utc to hr1
+                        if (hr2 in 30..220) samples += (utc + 60) to hr2
+                        if (samples.isNotEmpty()) {
+                            _hrHistory.value = (_hrHistory.value + samples)
+                                .distinctBy { it.first }
+                                .sortedBy { it.first }
+                                .takeLast(2000)
+                        }
+                    }
+                    0xFF, 0x96 -> { /* end / fail — no-op */ }
+                }
+            }
+            // setSpoMode ack 0x23: byte1 = 2 measuring / 0 off
+            p[0] == 0x23.toByte() && p.size >= 2 -> {
+                _spo2Measuring.value = (p[1].toInt() and 0xFF) == 2
+            }
+            // Combined sensor result 0x24 (vendor onReceiveSensorData p1..p8):
+            // HR, systolic, diastolic, SpO2, stress/fatigue, ... — SpO2 = byte4
+            p[0] == 0x24.toByte() && p.size >= 5 -> {
+                val hr = p[1].toInt() and 0xFF
+                val spo2 = p[4].toInt() and 0xFF
+                if (spo2 in 70..100) {
+                    _spo2Avg.value = spo2
+                    val now = System.currentTimeMillis() / 1000L
+                    _spo2History.value = (_spo2History.value + (now to spo2))
+                        .distinctBy { it.first }
+                        .sortedBy { it.first }
+                        .takeLast(2000)
+                }
+                if (hr in 30..220) _hrBpm.value = hr
+            }
+            // Legacy 0x3E state / 0x3F live reading (older path)
             p[0] == Packets.OP_SPO2.toByte() && p.size >= 2 -> {
-                // echo/state: byte1 = enable
                 _spo2Measuring.value = (p[1].toInt() and 0xFF) == 1
                 if (p.size >= 6) {
                     val v = p[5].toInt() and 0xFF
                     if (v in 70..100) _spo2Avg.value = v
+                }
+            }
+            p[0] == 0x3F.toByte() && p.size >= 2 -> {
+                val v = p[1].toInt() and 0xFF
+                if (v in 70..100) {
+                    _spo2Avg.value = v
+                    val now = System.currentTimeMillis() / 1000L
+                    _spo2History.value = (_spo2History.value + (now to v))
+                        .distinctBy { it.first }
+                        .sortedBy { it.first }
+                        .takeLast(2000)
                 }
             }
         }
@@ -420,22 +483,128 @@ class KeepFitClient(private val context: Context) {
             ((p[off + 3].toInt() and 0xFF) shl 24)
     }
 
-    /**
-     * Best-effort sleep/activity day parse.
-     * JYouPro SportHistoryItem rows: ts, type, step(stage), …
-     * If layout is ts u32le @1 + type @5 + stage @6, count stages for type==2.
-     */
+    /** Local wall-clock sec → stepsWeek day index (0=today … 6=6 days ago), or -1. */
+    private fun dayIndexFromLocal(localSec: Long): Int {
+        val off = java.util.TimeZone.getDefault().rawOffset.toLong()
+        val utcMs = (localSec * 1000L) - off
+        val cal = java.util.Calendar.getInstance()
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        cal.set(java.util.Calendar.MINUTE, 0)
+        cal.set(java.util.Calendar.SECOND, 0)
+        cal.set(java.util.Calendar.MILLISECOND, 0)
+        val todayStartMs = cal.timeInMillis
+        val days = ((todayStartMs - utcMs) / 86_400_000L).toInt()
+        return if (days in 0..6) days else -1
+    }
+
+    private fun ensureWeek(): MutableList<Int> {
+        val cur = _stepsWeek.value
+        return if (cur.size == 7) cur.toMutableList() else MutableList(7) { 0 }
+    }
+
+    /** 0x10 activity: sum 15 minute-step bytes into stepsWeek by calendar day. */
     private fun parseActivityDay(p: ByteArray) {
         try {
-            if (p.size < 8) return
-            val type = p[5].toInt() and 0xFF
-            if (type == 2 || type == 0x02) {
-                val stage = p[6].toInt() and 0xFF // 0 wake, 1 light, ≥80 deep (RE §2)
-                when {
-                    stage >= 80 -> _sleepDeep.value = _sleepDeep.value + 1
-                    stage >= 1 -> _sleepLight.value = _sleepLight.value + 1
-                    else -> _sleepAwake.value = _sleepAwake.value + 1
+            val localSec = leU32(p, 1).toLong() and 0xFFFFFFFFL
+            val wk = ensureWeek()
+            var dirty = false
+            for (i in 0 until 15) {
+                val steps = p[5 + i].toInt() and 0xFF
+                if (steps == 0) continue
+                val day = dayIndexFromLocal(localSec + i * 60L)
+                if (day in 0..6) {
+                    wk[day] = (wk[day] + steps).coerceAtMost(500_000)
+                    dirty = true
                 }
+            }
+            if (dirty) _stepsWeek.value = wk
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** 0x11 sleep: stage codes per minute; only count last 36 h (last night). */
+    private fun parseSleepDay(p: ByteArray) {
+        try {
+            val localSec = leU32(p, 1).toLong() and 0xFFFFFFFFL
+            val offMs = java.util.TimeZone.getDefault().rawOffset.toLong()
+            val utc = localSec - offMs / 1000L
+            val now = System.currentTimeMillis() / 1000L
+            if (utc < now - 36 * 3600L || utc > now + 3600L) return
+            var deep = _sleepDeep.value
+            var light = _sleepLight.value
+            var awake = _sleepAwake.value
+            for (i in 0 until 15) {
+                val stage = p[5 + i].toInt() and 0xFF
+                when {
+                    stage >= 80 -> deep++
+                    stage >= 1 -> light++
+                    else -> awake++
+                }
+            }
+            _sleepDeep.value = deep
+            _sleepLight.value = light
+            _sleepAwake.value = awake
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** 0x40 SpO2 offline: 15 one-minute SpO2% samples; avg over recent values. */
+    private fun parseSpo2Day(p: ByteArray) {
+        try {
+            val localSec = leU32(p, 1).toLong() and 0xFFFFFFFFL
+            val offMs = java.util.TimeZone.getDefault().rawOffset.toLong()
+            val samples = ArrayList<Pair<Long, Int>>(15)
+            for (i in 0 until 15) {
+                val v = p[5 + i].toInt() and 0xFF
+                if (v in 70..100) {
+                    samples += (localSec - offMs / 1000L + i * 60L) to v
+                }
+            }
+            if (samples.isEmpty()) return
+            val merged = (_spo2History.value + samples)
+                .distinctBy { it.first }
+                .sortedBy { it.first }
+                .takeLast(2000)
+            _spo2History.value = merged
+            val recent = merged.takeLast(96).map { it.second } // last ~96 min
+            if (recent.isNotEmpty()) _spo2Avg.value = recent.average().toInt()
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** 0x25 multi-sport: nibble-packed 6×(type,value) @60s; type=0 && value=0 → empty minute. */
+    private fun parseSportDay(p: ByteArray) {
+        try {
+            val localSec = leU32(p, 1).toLong() and 0xFFFFFFFFL
+            val offMs = java.util.TimeZone.getDefault().rawOffset.toLong()
+            val b17 = p[17].toInt() and 0xFF
+            val b18 = p[18].toInt() and 0xFF
+            val b19 = p[19].toInt() and 0xFF
+            val rows = ArrayList<Triple<Long, Int, Int>>(6)
+            for (i in 0 until 6) {
+                val a = p[5 + i * 2].toInt() and 0xFF
+                val b = p[6 + i * 2].toInt() and 0xFF
+                val typeLow = a and 0x0F
+                val hi = when (i) {
+                    0 -> b17 and 0xF0
+                    1 -> (b17 and 0x0F) shl 4
+                    2 -> b18 and 0xF0
+                    3 -> (b18 and 0x0F) shl 4
+                    4 -> b19 and 0xF0
+                    else -> (b19 and 0x0F) shl 4
+                }
+                val type = typeLow or hi
+                val value = ((b shl 4) + (a shr 4)) and 0xFFF
+                if (type != 0 || value != 0) {
+                    val utc = localSec - offMs / 1000L + i * 60L
+                    rows += Triple(utc, type, value)
+                }
+            }
+            if (rows.isNotEmpty()) {
+                _sportHistory.value = (_sportHistory.value + rows)
+                    .distinctBy { it.first }
+                    .sortedBy { it.first }
+                    .takeLast(2000)
             }
         } catch (_: Throwable) {
         }

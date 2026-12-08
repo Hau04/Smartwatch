@@ -98,9 +98,16 @@ object Packets {
 
     fun featureBits(): ByteArray = pkt(OP_FEATURE_BITS)
 
-    fun timeSync(epochUtc: Long, tzHours: Int): ByteArray {
-        val e = epochUtc.toInt()
-        return pkt(OP_TIME, *u32leInts(e), tzHours)
+    /**
+     * setDeviceTime (JYouPro BluetoothLeService.U):
+     * `[0x01, localSec u32le, tzRawHours]` where
+     * localSec = (utcMillis + tzOffsetMillis) / 1000  — **local wall-clock**, not UTC.
+     * tz byte = TimeZone.getRawOffset()/3600000 (raw hours, DST excluded).
+     */
+    fun timeSync(epochUtc: Long, tzOffsetMs: Int): ByteArray {
+        val localSec = ((epochUtc * 1000 + tzOffsetMs) / 1000).toInt()
+        val tzRawHours = (java.util.TimeZone.getDefault().rawOffset / 3_600_000)
+        return pkt(OP_TIME, *u32leInts(localSec), tzRawHours)
     }
 
     /**
@@ -130,18 +137,26 @@ object Packets {
     fun curSport(): ByteArray = pkt(OP_CUR_SPORT)
 
     /**
-     * getDataByDay (JYouPro):
-     * type 1 activity → 0x10 · type 2 HR hist → 0x16 · type 12 steps-day → 0x39.
+     * getDataByDay / offline pulls (vendor BluetoothLeService):
+     *   type 1 activity+sleep → TX 0x10 day  (RX 0x10 step-mins + 0x11 sleep-mins)
+     *   type 2 HR hist        → TX 0x16 day  (RX F0/AA/A0/FF framing)
+     *   type 12 temperature   → TX 0x39 day  (NOT steps)
+     *   SpO2 offline          → TX 0x40 day  (RX 0x40, 15×1-min % @5..19)
+     *   multi-sport day       → TX 0x25 day  (RX 0x25 packed 6 samples)
      * payload byte1 = day offset (0 = today).
      */
     fun requestDay(kind: String, dayOffset: Int = 0): ByteArray = when (kind) {
-        "activity", "sleep" -> pkt(OP_ACTIVITY, dayOffset)
+        "activity", "sleep", "steps" -> pkt(OP_ACTIVITY, dayOffset)
         "hr" -> pkt(OP_HR_HISTORY, dayOffset)
-        "steps" -> pkt(OP_STEPS_DAY, dayOffset)
+        "spo2" -> pkt(OP_SPO2_DAY, dayOffset)
+        "sport" -> pkt(OP_SPORT_DAY, dayOffset)
+        "temp" -> pkt(OP_TEMP_DAY, dayOffset)
         else -> pkt(OP_ACTIVITY, dayOffset)
     }
 
-    const val OP_STEPS_DAY = 0x39
+    const val OP_SPO2_DAY = 0x40
+    const val OP_SPORT_DAY = 0x25
+    const val OP_TEMP_DAY = 0x39
 
     /** Wallpaper / dial OTA state (JYouPro setDeviceWallpaperState / setDeviceDialState). */
     fun wallpaperState(state: Int): ByteArray = pkt(OP_WALLPAPER, state)
@@ -185,7 +200,11 @@ object Packets {
 
     fun bp(mode: Int): ByteArray = pkt(OP_BP, mode) // 0 off, 1 start, 2/3 mid, never 4 (reset)
 
-    fun spo2(on: Boolean): ByteArray = pkt(OP_SPO2, if (on) 1 else 0)
+    /**
+     * SpO2 measure = vendor setSpoMode/openSpo: TX 0x23 byte1 = 2 (on) / 0 (off).
+     * RX 0x23 ack · 0x24 sensor frames. (Old 0x3E path does NOT open the page.)
+     */
+    fun spo2(on: Boolean): ByteArray = pkt(OP_BP, if (on) 2 else 0)
 
     /**
      * Call state ping. shortcut: only state=0 is safe — non-zero reboots GTR Mini,

@@ -159,7 +159,6 @@ private val HEALTH_STAGES = listOf(
     Triple("data", "Data", "📊"),
 )
 
-private val WEEK_BARS = listOf(45f, 62f, 38f, 92f, 70f, 55f, 30f)
 private val WEEK_DAYS = listOf("M", "T", "W", "T", "F", "S", "S")
 
 private data class RecItem(val emoji: String, val title: String, val when_: String, val meta: String, val tint: Color)
@@ -224,6 +223,7 @@ fun RootNav(app: SmartwatchApp) {
                         )
                         "health" -> HealthScreen(app)
                         "sport" -> SportScreen(
+                            app = app,
                             onOpenSport = { mode ->
                                 runSport = mode
                                 runRunning = false
@@ -542,12 +542,24 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.size(64.dp).background(Color(0xFF111111), RoundedCornerShape(16.dp)),
+                            Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF111111)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("09", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                Text("30", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            val thumb = runCatching {
+                                androidx.compose.ui.res.painterResource(com.smartwatch.app.R.drawable.watch_thumb)
+                            }.getOrNull()
+                            if (thumb != null) {
+                                androidx.compose.foundation.Image(
+                                    painter = thumb,
+                                    contentDescription = "watch",
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.size(64.dp),
+                                )
+                            } else {
+                                Text("⌚", fontSize = 28.sp, color = Color.White)
                             }
                         }
                         Spacer(Modifier.width(14.dp))
@@ -578,10 +590,12 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                             Toast.makeText(context, "Ringing watch…", Toast.LENGTH_SHORT).show()
                         }
                         HomeAct("Sync time") {
-                            val tz = java.util.TimeZone.getDefault()
-                            val off = tz.getOffset(System.currentTimeMillis()) / 3_600_000
-                            app.keepFit.sendAsync(Packets.timeSync(System.currentTimeMillis() / 1000, off))
-                            Toast.makeText(context, "Time synced", Toast.LENGTH_SHORT).show()
+                            val offMs = java.util.TimeZone.getDefault()
+                                .getOffset(System.currentTimeMillis())
+                            app.keepFit.sendAsync(
+                                Packets.timeSync(System.currentTimeMillis() / 1000, offMs),
+                            )
+                            Toast.makeText(context, "Time synced → watch", Toast.LENGTH_SHORT).show()
                         }
                         HomeAct("Reconnect") {
                             app.settings.watchAddr.value?.let { app.keepFit.connect(it) }
@@ -598,7 +612,14 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
 // ───────────────────────── SPORT ─────────────────────────
 
 @Composable
-private fun SportScreen(onOpenSport: (SportMode) -> Unit, onOpenRec: () -> Unit) {
+private fun SportScreen(
+    app: SmartwatchApp,
+    onOpenSport: (SportMode) -> Unit,
+    onOpenRec: () -> Unit,
+) {
+    val stepsWeek = app.keepFit.stepsWeek.collectAsState().value
+    val stepsToday = app.keepFit.stepsToday.collectAsState().value
+    val weekSum = stepsWeek.sum().takeIf { stepsWeek.any { it > 0 } }
     Column(
         Modifier
             .fillMaxSize()
@@ -615,7 +636,14 @@ private fun SportScreen(onOpenSport: (SportMode) -> Unit, onOpenRec: () -> Unit)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("📈 ", fontSize = 14.sp)
                     Text("This Week", fontWeight = FontWeight.SemiBold, color = txtColor(), modifier = Modifier.weight(1f))
-                    Text("Steps 54,320", fontSize = 12.sp, color = mutColor())
+                    Text(
+                        when {
+                            weekSum != null -> "Steps %,d".format(weekSum.toLong())
+                            stepsToday != null -> "Steps %,d".format(stepsToday.toLong())
+                            else -> "Steps —"
+                        },
+                        fontSize = 12.sp, color = mutColor(),
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -623,28 +651,55 @@ private fun SportScreen(onOpenSport: (SportMode) -> Unit, onOpenRec: () -> Unit)
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    WEEK_BARS.forEachIndexed { i, h ->
-                        val hi = i == 3
-                        Column(
+                    // Real week from watch (stepsWeek[0]=today … [6]=6 days ago)
+                    if (stepsWeek.isEmpty() || stepsWeek.all { it == 0 }) {
+                        Box(
                             Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onOpenRec() },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Bottom,
+                                .fillMaxWidth()
+                                .height(72.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(card2Color()),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height((h * 0.7f).dp)
-                                    .background(
-                                        if (hi) AccentOrange else AccentBlue.copy(alpha = 0.55f),
-                                        RoundedCornerShape(6.dp),
-                                    ),
+                            Text(
+                                "No step data yet — open Health → Data after sync",
+                                fontSize = 12.sp, color = mutColor(),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp),
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Text(WEEK_DAYS[i], fontSize = 11.sp, color = mutColor())
+                        }
+                    } else {
+                        val labels = listOf("M", "T", "W", "T", "F", "S", "S")
+                        // stepsWeek[0]=today … [6]=6 days ago → display oldest left
+                        val display = stepsWeek.reversed() // oldest → newest
+                        val maxDisp = display.maxOrNull()?.coerceAtLeast(1) ?: 1
+                        display.forEachIndexed { idx, s ->
+                            val hi = idx == display.lastIndex
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onOpenRec() },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(((s.toFloat() / maxDisp) * 64f).dp.coerceAtLeast(2.dp))
+                                        .background(
+                                            if (hi) AccentOrange else AccentBlue.copy(alpha = 0.55f),
+                                            RoundedCornerShape(6.dp),
+                                        ),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    // idx 0 = 6 days ago … 6 = today
+                                    labels[(idx + 1) % 7],
+                                    fontSize = 11.sp, color = mutColor(),
+                                )
+                            }
                         }
                     }
                 }
@@ -652,6 +707,41 @@ private fun SportScreen(onOpenSport: (SportMode) -> Unit, onOpenRec: () -> Unit)
         }
 
         Spacer(Modifier.height(12.dp))
+
+        // Real multi-sport day samples from watch (0x25 pull)
+        val sportHist = app.keepFit.sportHistory.collectAsState().value
+        if (sportHist.isNotEmpty()) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = cardColor()),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("🏃 ", fontSize = 14.sp)
+                        Text("Records", fontWeight = FontWeight.SemiBold, color = txtColor(), modifier = Modifier.weight(1f))
+                        Text("${sportHist.size} samples", fontSize = 12.sp, color = mutColor())
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    sportHist.takeLast(5).reversed().forEach { (ts, type, value) ->
+                        val t = remember(ts) {
+                            java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
+                                .format(java.util.Date(ts * 1000))
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(t, fontSize = 12.sp, color = mutColor(), modifier = Modifier.weight(1f))
+                            Text("type $type", fontSize = 12.sp, color = txtColor())
+                            Spacer(Modifier.width(10.dp))
+                            Text("$value", fontSize = 12.sp, color = AccentBlue)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
 
         Card(
             shape = RoundedCornerShape(16.dp),
@@ -830,13 +920,13 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
         SectionTitle("Watch Face")
         ListCard {
             RowItem("🏪", AccentViolet, "Dial Market", onClick = {
-                app.keepFit.sendAsync(Packets.wallpaperState(1))
-                app.keepFit.sendAsync(Packets.dialState(1))
-                Toast.makeText(context, "Dial Market → watch OTA state", Toast.LENGTH_SHORT).show()
+                // Do NOT leave watch in OTA/transfer state (rocket icon blocks UI).
+                // Full dial push not implemented yet — no-op until OTA pipeline exists.
+                Toast.makeText(context, "Dial Market — coming soon", Toast.LENGTH_SHORT).show()
             })
             RowItem("🖼", Color(0xFFFF2D55), "Custom Wallpaper", onClick = {
-                app.keepFit.sendAsync(Packets.wallpaperState(1))
-                Toast.makeText(context, "Wallpaper OTA start → watch", Toast.LENGTH_SHORT).show()
+                // Do NOT send wallpaperState(1) without end — sticks transfer icon.
+                Toast.makeText(context, "Custom Wallpaper — coming soon", Toast.LENGTH_SHORT).show()
             })
         }
 
@@ -1119,7 +1209,12 @@ private fun MeScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
         Spacer(Modifier.height(14.dp))
         ListCard {
             RowItem("ℹ️", Color(0xFFFF6B81), "About & version", onClick = {
-                Toast.makeText(context, "Smartwatch 1.1.4 (15)", Toast.LENGTH_SHORT).show()
+                val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+                Toast.makeText(
+                    context,
+                    "Smartwatch ${pi.versionName} (${pi.versionCode})",
+                    Toast.LENGTH_SHORT,
+                ).show()
             })
         }
         Spacer(Modifier.height(24.dp))
@@ -1385,8 +1480,6 @@ private fun HeartStage(app: SmartwatchApp, hrOn: Boolean, hr: Int?, goal: Int) {
                 "—" to "Rest",
             )
         } else {
-            MiniBars(listOf(40f, 55f, 62f, 88f, 70f, 58f, 45f), hiIndex = 3)
-            Spacer(Modifier.height(12.dp))
             StatRow("—" to "Max", "—" to "Min", "—" to "Avg", "—" to "Rest")
             Text("No history yet — start HR test", fontSize = 12.sp, color = mutColor())
         }
@@ -1490,18 +1583,58 @@ private fun SleepStage(app: SmartwatchApp) {
 
 @Composable
 private fun Spo2Stage(app: SmartwatchApp) {
+    val context = LocalContext.current
     val measuring = app.keepFit.spo2Measuring.collectAsState().value
     val avg = app.keepFit.spo2Avg.collectAsState().value
+    val hist = app.keepFit.spo2History.collectAsState().value
+    val hMax = remember(hist) { if (hist.isEmpty()) "—" else hist.maxOf { it.second }.toString() }
+    val hMin = remember(hist) { if (hist.isEmpty()) "—" else hist.minOf { it.second }.toString() }
+    val hN = hist.size
     StageCard("Blood oxygen") {
         Text(avg?.let { "$it%" } ?: "—%", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = txtColor())
-        Text(if (measuring) "Measuring…" else "Avg SpO₂", fontSize = 12.sp, color = mutColor())
+        Text(
+            when {
+                measuring -> "Measuring…"
+                hN > 0 -> "Avg SpO₂ · $hN samples from watch"
+                else -> "Avg SpO₂"
+            },
+            fontSize = 12.sp, color = mutColor(),
+        )
         Spacer(Modifier.height(12.dp))
-        MiniBars(listOf(70f, 75f, 80f, 92f, 85f, 88f, 78f), hiIndex = 3)
-        Spacer(Modifier.height(12.dp))
-        StatRow((avg?.let { "$it%" } ?: "—") to "Avg SpO₂", "—" to "Fatigue")
-        Spacer(Modifier.height(12.dp))
-        ActChip(if (measuring) "Stop SpO₂" else "Start SpO₂") {
-            app.keepFit.sendAsync(Packets.spo2(!measuring))
+        if (hN > 0) {
+            StatRow(
+                (avg?.let { "$it%" } ?: "—") to "Avg",
+                hMax to "Max",
+                hMin to "Min",
+                hN.toString() to "Pts",
+            )
+        } else {
+            StatRow((avg?.let { "$it%" } ?: "—") to "Avg SpO₂", "—" to "Fatigue")
+        }
+        Spacer(Modifier.height(16.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (measuring) AccentRed else AccentAmber)
+                .clickable {
+                    val next = !measuring
+                    app.keepFit.sendAsync(Packets.spo2(next))
+                    Toast.makeText(
+                        context,
+                        if (next) "SpO₂ measure → watch (0x3E)" else "SpO₂ stopped",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                .padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (measuring) "Stop SpO₂" else "Start SpO₂",
+                color = Color(0xFF16161A),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+            )
         }
     }
 }
@@ -1565,8 +1698,7 @@ private fun RunScreen(
 
     LaunchedEffect(running, paused) {
         if (running && !paused) {
-            // Live HR on watch for this session
-            app.keepFit.sendAsync(Packets.hrLive(true))
+            // Sport HR: autoHr only — hrLive(0x14) opens the watch measure-HR page (bug 16)
             app.keepFit.sendAsync(Packets.autoHr(true, 1))
             val t0 = System.currentTimeMillis() - elapsed * 1000
             var baseMax = 0
@@ -1587,7 +1719,6 @@ private fun RunScreen(
                     if (baseMin < 999) baseMin.toString() else "—",
                 )
             }
-            app.keepFit.sendAsync(Packets.hrLive(false))
             app.keepFit.sendAsync(Packets.autoHr(false))
         }
     }
@@ -1918,9 +2049,12 @@ private fun ExDetailScreen(title: String, outdoor: Boolean, elapsed: Long, avg: 
             Column(Modifier.padding(16.dp)) {
                 Text("❤️ Heart rate", fontWeight = FontWeight.SemiBold, color = txtColor())
                 Spacer(Modifier.height(10.dp))
-                MiniBars(listOf(50f, 62f, 70f, 85f, 78f, 66f, 58f), hiIndex = 3)
-                Spacer(Modifier.height(10.dp))
-                StatRow("168" to "Max", "142" to "Min", "168" to "Avg")
+                // No fake bars — show session HR or em-dashes
+                StatRow("—" to "Max", "—" to "Min", "—" to "Avg")
+                Text(
+                    "HR polyline needs session samples from watch",
+                    fontSize = 12.sp, color = mutColor(),
+                )
             }
         }
         Spacer(Modifier.height(24.dp))
