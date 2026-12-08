@@ -298,36 +298,50 @@ class KeepFitClient(private val context: Context) {
             }
             _state.value = LinkState.CONNECTED
             scope.launch {
+                // Gadgetbridge postConnectInit parity (KeepFitDeviceSupport):
+                // appId → datetime → hourFormat → language → deviceInfo → battery
+                // → userInfo/stepGoal → weather. History pull is DEFERRED — a 28-day
+                // burst right after READY made the watch drop cmds / show not-connected.
                 log("handshake appId…")
+                delay(300)
                 send(Packets.appId())
                 delay(400)
                 _state.value = LinkState.READY
                 log("READY")
                 startKeepalive()
-                // JYouPro: setDeviceTime right after connect (local wall-clock epoch)
                 val offMs = java.util.TimeZone.getDefault()
                     .getOffset(System.currentTimeMillis())
                 send(Packets.timeSync(System.currentTimeMillis() / 1000, offMs))
+                // GB setHourFormat polarity: 24h → 0, 12h → 1.
+                // Our helper sends 1 for 24h, so pass the inverse.
+                val uses24h = java.text.SimpleDateFormat("HH", java.util.Locale.getDefault())
+                    .toPattern().startsWith("HH")
+                send(Packets.hourFormat(!uses24h))
+                val loc = java.util.Locale.getDefault()
+                var country = loc.country
+                if (loc.language == "zh") country = if (loc.displayCountry == "中国") "CN" else "TW"
+                val tag = loc.language + "-" + country
+                send(Packets.language(tag))
                 send(Packets.battery())
                 send(Packets.featureBits())
-                // Pull watch-side records (JYouPro getDataByDay / getCurSportData)
+                // GB sendUserInfo: step goal + profile (opcode 2)
+                send(Packets.stepGoal(8000))
+                send(Packets.userInfo(male = true, age = 30, heightCm = 170, weightKg = 65))
                 send(Packets.curSport())
-                // Defer history pull: 28 day-cmds right after READY make the watch
-                // drop the first 0x14 (HR test Start appeared dead until SpO2 "woke" it).
-                kotlinx.coroutines.delay(2500)
-                // First 0x0B can be lost in the READY burst — retry once if still blank.
+                log("postConnectInit done tag=$tag hour24=$uses24h")
+                // Defer history pull well past init (GB does not pull history on connect).
+                kotlinx.coroutines.delay(8000)
                 if (_battery.value == null) send(Packets.battery())
                 _sleepDeep.value = 0
                 _sleepLight.value = 0
                 _sleepAwake.value = 0
                 for (d in 0..6) {
-                    send(Packets.requestDay("activity", d)) // 0x10: step-mins + 0x11 sleep
+                    send(Packets.requestDay("activity", d))
                     send(Packets.requestDay("hr", d))
                     send(Packets.requestDay("spo2", d))
                     send(Packets.requestDay("sport", d))
                     kotlinx.coroutines.delay(120)
                 }
-                // Home chips: re-pull status once history is in (battery may have been dropped).
                 if (_battery.value == null) send(Packets.battery())
                 if (_featureMask.value == null) send(Packets.featureBits())
             }

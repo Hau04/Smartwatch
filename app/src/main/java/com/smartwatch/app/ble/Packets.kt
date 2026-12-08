@@ -89,8 +89,19 @@ object Packets {
     const val NOTIFY_TELEGRAM = 20
     const val NOTIFY_GENERIC = 10
 
-    fun appId(id: String = DEFAULT_APP_ID): ByteArray =
-        pkt(OP_APP_ID, *id.encodeToByteArray().map { it.toInt() and 0xFF }.take(18).toIntArray())
+    fun appId(id: String = DEFAULT_APP_ID): ByteArray {
+        // Gadgetbridge: Arrays.copyOf(phoneUuid.bytes, 19) — 19 data bytes after cmd.
+        val raw = id.encodeToByteArray()
+        val padded = ByteArray(19)
+        raw.copyInto(padded, 0, 0, minOf(raw.size, 19))
+        return pkt(OP_APP_ID, *padded.map { it.toInt() and 0xFF }.toIntArray())
+    }
+
+    /** JYou setUserInfo (GB KeepFitDeviceSupport): [genderAge, heightCm, weightKg, unit]. */
+    fun userInfo(male: Boolean, age: Int, heightCm: Int, weightKg: Int, unit: Int = 0): ByteArray {
+        val genderAge = (if (male) 0x80 else 0) or (age and 0x7F)
+        return pkt(OP_PROFILE, genderAge, heightCm, weightKg, unit)
+    }
 
     fun ping(): ByteArray = pkt(OP_PING)
 
