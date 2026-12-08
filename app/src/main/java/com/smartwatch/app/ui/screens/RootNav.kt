@@ -1132,7 +1132,11 @@ private fun TimeStepper(
 ) {
     fun pad(n: Int) = if (n < 10) "0$n" else "$n"
     @Composable
-    fun StepBox(text: String, onDec: () -> Unit, onInc: () -> Unit) {
+    fun androidx.compose.foundation.layout.RowScope.StepBox(
+        text: String,
+        onDec: () -> Unit,
+        onInc: () -> Unit,
+    ) {
         Row(
             Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(card2Color()).padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -1165,7 +1169,8 @@ private fun ChoiceRow(options: List<String>, selected: Int, onSelect: (Int) -> U
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        options.forEachIndexed { i, label ->
+        for (i in options.indices) {
+            val label = options[i]
             val on = selected == i
             Box(
                 Modifier
@@ -1255,7 +1260,8 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
         )
         ListCard {
-            alarms.forEachIndexed { idx, a ->
+            for (idx in alarms.indices) {
+                val a = alarms[idx]
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1419,7 +1425,7 @@ private fun SedentaryScreen(app: SmartwatchApp, onBack: () -> Unit) {
             Text(
                 "Start",
                 color = mutColor(), fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 14.dp, top = 8.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp),
             )
             TimeStepper(
                 hour = cfg.sh, minute = cfg.sm,
@@ -1429,7 +1435,7 @@ private fun SedentaryScreen(app: SmartwatchApp, onBack: () -> Unit) {
             Text(
                 "End",
                 color = mutColor(), fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 14.dp, top = 6.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp),
             )
             TimeStepper(
                 hour = cfg.eh, minute = cfg.em,
@@ -1491,7 +1497,7 @@ private fun ReminderBlock(
         Text(
             "Every",
             color = mutColor(), fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 14.dp, top = 6.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp),
         )
         ChoiceRow(
             options = periods.map { if (it < 60) "${it}m" else "${it / 60}h" },
@@ -1500,7 +1506,7 @@ private fun ReminderBlock(
         Text(
             "Window",
             color = mutColor(), fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 14.dp, top = 4.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 4.dp),
         )
         TimeStepper(
             hour = cfg.sh, minute = cfg.sm,
