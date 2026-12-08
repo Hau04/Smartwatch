@@ -126,25 +126,44 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
                     bm.adapter.getProfileProxy(app, object : BluetoothProfile.ServiceListener {
                         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
                             try {
-                                // Force ALLOWED (100) — watch may show A2DP policy -1/unknown.
+                                // Force ALLOWED (100) — watch A2DP policy sits at -1/unknown.
                                 try {
                                     val setPol = proxy.javaClass.getMethod(
                                         "setConnectionPolicy", BluetoothDevice::class.java, Int::class.javaPrimitiveType!!
                                     )
-                                    setPol.invoke(proxy, dev, 100)
-                                } catch (_: Throwable) {}
+                                    setPol.isAccessible = true
+                                    val polOk = setPol.invoke(proxy, dev, 100)
+                                    dlog("pf=$profile $a setConnectionPolicy(100)=$polOk")
+                                } catch (t: Throwable) {
+                                    dlog("pf=$profile $a setConnectionPolicy fail cause=${t.cause ?: t}")
+                                }
                                 val state = proxy.getConnectionState(dev)
                                 if (state == BluetoothProfile.STATE_CONNECTED) {
                                     dlog("pf=$profile $a already connected")
                                 } else {
                                     val m = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
+                                    m.isAccessible = true
                                     val ok = m.invoke(proxy, dev)
                                     dlog("pf=$profile $a connect() state=$state ok=$ok")
+                                    // Retry once after 2s if false — stack may still be settling.
+                                    if (ok == false) {
+                                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                            try {
+                                                val ok2 = m.invoke(proxy, dev)
+                                                dlog("pf=$profile $a connect-retry ok=$ok2 state=${proxy.getConnectionState(dev)}")
+                                            } catch (t: Throwable) {
+                                                dlog("pf=$profile $a connect-retry fail cause=${t.cause ?: t}")
+                                            }
+                                        }, 2_000)
+                                    }
                                 }
                             } catch (t: Throwable) {
-                                dlog("pf=$profile $a failed: $t")
+                                dlog("pf=$profile $a failed: $t cause=${t.cause ?: "none"}")
                             } finally {
-                                try { bm.adapter.closeProfileProxy(profile, proxy) } catch (_: Throwable) {}
+                                // Keep proxy open briefly so delayed retry can run, then close.
+                                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                    try { bm.adapter.closeProfileProxy(profile, proxy) } catch (_: Throwable) {}
+                                }, 4_000)
                             }
                         }
                         override fun onServiceDisconnected(profile: Int) {}
