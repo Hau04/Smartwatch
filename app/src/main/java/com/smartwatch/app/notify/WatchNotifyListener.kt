@@ -39,6 +39,11 @@ class WatchNotifyListener : NotificationListenerService() {
             ?: ""
         val category = n.category
 
+        // --- Media / player now-playing spam ---
+        // While watching a movie or listening to music, players re-post the track
+        // title on every seek/pause. Those are transport status, not messages.
+        if (isMediaPlayerNotification(n, pkg, extras)) return
+
         val app = application as? SmartwatchApp ?: return
         val client = app.keepFit
         val calls = app.callBridge
@@ -79,6 +84,40 @@ class WatchNotifyListener : NotificationListenerService() {
                 delay(80)
             }
         }
+    }
+
+    /**
+     * True for player/transport "now playing" notifications that should never
+     * reach the watch (movie title / song name spam while media is active).
+     */
+    private fun isMediaPlayerNotification(
+        n: Notification,
+        pkg: String,
+        extras: android.os.Bundle?,
+    ): Boolean {
+        // Standard transport category (media controls / playback status)
+        if (n.category == Notification.CATEGORY_TRANSPORT) return true
+        // MediaSession token attached (Spotify, YT Music, VLC, system player…)
+        if (extras != null && extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return true
+        // MediaStyle / DecoratedMediaCustomViewStyle templates
+        val template = extras?.getCharSequence(Notification.EXTRA_TEMPLATE)?.toString() ?: ""
+        if (template.contains("MediaStyle", ignoreCase = true) ||
+            template.contains("DecoratedMedia", ignoreCase = true)
+        ) return true
+        // Ongoing progress bars from known players / player-like package names
+        val ongoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0
+        if (ongoing) {
+            val lower = pkg.lowercase()
+            val mediaPkg = lower.contains("music") || lower.contains("player") ||
+                lower.contains("video") || lower.contains("spotify") ||
+                lower.contains("youtube") || lower.contains("netflix") ||
+                lower.contains("vlc") || lower.contains("poweramp") ||
+                lower.contains("tidal") || lower.contains("deezer") ||
+                lower.contains("amazon.music") || lower.contains("audible") ||
+                lower.contains("kodi") || lower.contains("plex")
+            if (mediaPkg) return true
+        }
+        return false
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {

@@ -107,40 +107,50 @@ object Packets {
 
     fun battery(): ByteArray = pkt(OP_BATTERY)
 
+    /** GB getDeviceInfo (0x0C) — firmware/CID/DID; sent during postConnectInit. */
+    fun deviceInfo(): ByteArray = pkt(OP_DEVICE_INFO)
+
     fun featureBits(): ByteArray = pkt(OP_FEATURE_BITS)
 
     /**
-     * setDeviceTime (JYouPro BluetoothLeService.U):
-     * `[0x01, localSec u32le, tzRawHours]` where
-     * localSec = (utcMillis + tzOffsetMillis) / 1000  — **local wall-clock**, not UTC.
-     * tz byte = TimeZone.getRawOffset()/3600000 (raw hours, DST excluded).
+     * setDateTime — **GB KeepFit format**: `[0x01, localSec u32le]` (4 data bytes only).
+     * localSec = (utcMillis + tzOffsetMillis) / 1000 (local wall-clock).
+     * (JYouPro also appended a tz-hours byte; GB omits it and works on GTR Mini.)
      */
     fun timeSync(epochUtc: Long, tzOffsetMs: Int): ByteArray {
         val localSec = ((epochUtc * 1000 + tzOffsetMs) / 1000).toInt()
-        val tzRawHours = (java.util.TimeZone.getDefault().rawOffset / 3_600_000)
-        return pkt(OP_TIME, *u32leInts(localSec), tzRawHours)
+        return pkt(OP_TIME, *u32leInts(localSec))
     }
 
     /**
-     * Auto-HR schedule (JYouPro setAutoHeartMode → 0x19):
-     * `[0x19, startH, startM, endH, endM, enable, interval%255, duration]`.
-     * Official SDK **hardcodes duration = 1** and ignores its duration arg;
-     * continuous measuring = full-day window + **interval = 1 minute**.
+     * Auto-HR schedule (GB setAutoHeartMode → 0x19):
+     * `[0x19, startH, startM, endH, endM, enable, interval, duration]`.
+     * GB clamp: if duration ≥ interval → duration = interval−1,
+     * or (interval=15, duration=2) when interval ≤ 1. GB uses duration=2.
      */
-    fun autoHr(enable: Boolean, intervalMin: Int = 1): ByteArray =
-        pkt(OP_AUTO_HR, 0, 0, 23, 59, if (enable) 1 else 0, intervalMin.coerceIn(1, 254), 1)
+    fun autoHr(enable: Boolean, intervalMin: Int = 1): ByteArray {
+        var interval = intervalMin.coerceIn(1, 254)
+        var duration = 2
+        if (duration >= interval) {
+            if (interval > 1) duration = interval - 1
+            else {
+                interval = 15
+                duration = 2
+            }
+        }
+        return pkt(OP_AUTO_HR, 0, 0, 23, 59, if (enable) 1 else 0, interval, duration)
+    }
 
     /**
-     * Live HR measure (JYouPro setHeartRateMode2):
-     * start `[0x14, ts u32le, mode]` · stop `[0x15, 0,0,0,0, mode]`.
-     * mode byte = 1 (same as official default).
+     * Live HR (GB setLiveHeartRateEnabled):
+     * start `[0x14, 0,0,0,0, slot]` · stop `[0x15, 0,0,0,0, slot]`.
+     * slot **0 = HR test**, **1 = realtime continuous** (GB onHeartRateTest vs onEnableRealtimeHR).
      */
-    fun hrLive(on: Boolean, epochSec: Long = System.currentTimeMillis() / 1000): ByteArray =
+    fun hrLive(on: Boolean, slot: Int = 0): ByteArray =
         if (on) {
-            val ts = u32leInts(epochSec.toInt())
-            pkt(OP_HR_LIVE_ON, ts[0], ts[1], ts[2], ts[3], 1)
+            pkt(OP_HR_LIVE_ON, 0, 0, 0, 0, slot)
         } else {
-            pkt(OP_HR_LIVE_OFF, 0, 0, 0, 0, 1)
+            pkt(OP_HR_LIVE_OFF, 0, 0, 0, 0, slot)
         }
 
     /** getCurSportData → current steps/distance/calories push (JYouPro opcode 0x03). */
@@ -236,8 +246,13 @@ object Packets {
 
     fun touchMode(mode: Int): ByteArray = pkt(OP_SUB, 9, mode)
 
-    fun language(tag: String): ByteArray =
-        pkt(OP_LANG, *tag.encodeToByteArray().map { it.toInt() and 0xFF }.take(18).toIntArray())
+    /** GB setLanguage: `lang-CC` UTF-8 padded to **19 bytes** (Arrays.copyOf → 19). */
+    fun language(tag: String): ByteArray {
+        val raw = tag.encodeToByteArray()
+        val padded = ByteArray(19)
+        raw.copyInto(padded, 0, 0, minOf(raw.size, 19))
+        return pkt(OP_LANG, *padded.map { it.toInt() and 0xFF }.toIntArray())
+    }
 
     fun sleepWindow(
         noonStartH: Int, noonStartM: Int, noonEndH: Int, noonEndM: Int,
@@ -277,10 +292,13 @@ object Packets {
         )
     }
 
+    /**
+     * GB setWeatherData (0x22) — 17 data bytes, **no dayIndex**:
+     * `[ts u32le | 0,0,0,0 | min°C, max°C, aq, pm25 u16le, uv, aqi u16le, cur°C]`.
+     * Temps are Celsius (GB WeatherSpec is Kelvin and subtracts 273).
+     */
     fun weather(
-        dayIndex: Int,
         ts: Long,
-        dayCode: Int, eveCode: Int,
         low: Int, high: Int,
         aq: Int, pm25: Int, uv: Int, aqi: Int, cur: Int,
     ): ByteArray {
@@ -288,9 +306,9 @@ object Packets {
         val p = u32le(pm25)
         val q = u32le(aqi)
         return pkt(
-            OP_WEATHER, dayIndex,
+            OP_WEATHER,
             t[0].toInt(), t[1].toInt(), t[2].toInt(), t[3].toInt(),
-            dayCode, 0, eveCode, 0,
+            0, 0, 0, 0,
             low, high, aq,
             p[0].toInt(), p[1].toInt(),
             uv,

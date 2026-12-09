@@ -36,6 +36,9 @@ class MainActivity : ComponentActivity() {
         actions = DeviceActionDispatcher(app)
         actions.attach(this)
 
+        // Keep BLE + notification listener alive: ask once to ignore battery optimization.
+        requestBatteryOptimizationExemption()
+
         // Runtime permissions are requested from the pre-entry PermissionScreen
         // (Gadgetbridge-style), not automatically here.
 
@@ -46,6 +49,26 @@ class MainActivity : ComponentActivity() {
                     RootNav(app = app)
                 }
             }
+        }
+    }
+
+    /**
+     * Honor/Android kill background BLE unless the app is on the battery-optimization
+     * allowlist. System dialog appears once; after Allow it never shows again.
+     */
+    private fun requestBatteryOptimizationExemption() {
+        try {
+            val pm = getSystemService(android.os.PowerManager::class.java) ?: return
+            if (pm.isIgnoringBatteryOptimizations(packageName)) return
+            val intent = android.content.Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+            ).apply {
+                data = android.net.Uri.parse("package:$packageName")
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Throwable) {
+            // Some OEMs block the dialog — Settings → Battery → Smartwatch → No restrictions still works.
         }
     }
 

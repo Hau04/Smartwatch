@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
  * 2  shutter (legacy)
  * 4  watch call end
  * 8  watch call answer
- * 5  weather request (WeatherPush)
+ * 5  weather request → keepFit.pushWeather() (GB setWeatherData)
  * 16 Music play/pause
  * 32 Music next
  * 64 Music previous
@@ -60,6 +60,7 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
                 if (st == LinkState.READY) {
                     sendVolumeMirror()
                     pushScreenLightTime()
+                    app.keepFit.pushWeather()
                 }
             }
         }
@@ -206,7 +207,7 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
             2 -> onShutter()
             4 -> app.callBridge.onWatchEnd()
             8 -> app.callBridge.onWatchAnswer()
-            5 -> { /* weather request — WeatherPush handles */ }
+            5 -> app.keepFit.pushWeather() // GB: watch asks → re-send setWeatherData
             65 -> openSystemCamera()
             66, 67 -> {
                 val now = SystemClock.elapsedRealtime()

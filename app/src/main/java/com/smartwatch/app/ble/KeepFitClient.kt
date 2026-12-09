@@ -299,11 +299,12 @@ class KeepFitClient(private val context: Context) {
             _state.value = LinkState.CONNECTED
             scope.launch {
                 // Gadgetbridge postConnectInit parity (KeepFitDeviceSupport):
+                // wait 2000 ms after notify-enable, then
                 // appId → datetime → hourFormat → language → deviceInfo → battery
-                // → userInfo/stepGoal → weather. History pull is DEFERRED — a 28-day
-                // burst right after READY made the watch drop cmds / show not-connected.
-                log("handshake appId…")
-                delay(300)
+                // → stepGoal+userInfo → weather. History is NEVER pulled on connect
+                // (user fetch only) — a 28-day burst made the watch drop cmds.
+                log("handshake wait 2000ms…")
+                delay(2000)
                 send(Packets.appId())
                 delay(400)
                 _state.value = LinkState.READY
@@ -322,28 +323,17 @@ class KeepFitClient(private val context: Context) {
                 if (loc.language == "zh") country = if (loc.displayCountry == "中国") "CN" else "TW"
                 val tag = loc.language + "-" + country
                 send(Packets.language(tag))
+                send(Packets.deviceInfo())
                 send(Packets.battery())
-                send(Packets.featureBits())
                 // GB sendUserInfo: step goal + profile (opcode 2)
                 send(Packets.stepGoal(8000))
                 send(Packets.userInfo(male = true, age = 30, heightCm = 170, weightKg = 65))
                 send(Packets.curSport())
                 log("postConnectInit done tag=$tag hour24=$uses24h")
-                // Defer history pull well past init (GB does not pull history on connect).
-                kotlinx.coroutines.delay(8000)
-                if (_battery.value == null) send(Packets.battery())
-                _sleepDeep.value = 0
-                _sleepLight.value = 0
-                _sleepAwake.value = 0
-                for (d in 0..6) {
-                    send(Packets.requestDay("activity", d))
-                    send(Packets.requestDay("hr", d))
-                    send(Packets.requestDay("spo2", d))
-                    send(Packets.requestDay("sport", d))
-                    kotlinx.coroutines.delay(120)
-                }
-                if (_battery.value == null) send(Packets.battery())
-                if (_featureMask.value == null) send(Packets.featureBits())
+                // No history burst here. First light pull after link settles (GB-style
+                // day-by-day, short window) so Home/This Week have data without overload.
+                kotlinx.coroutines.delay(5_000)
+                pullHistory(days = 3)
             }
         }
 
@@ -391,7 +381,8 @@ class KeepFitClient(private val context: Context) {
             p[0] == Packets.OP_PING.toByte() -> {
                 lastPing = System.currentTimeMillis()
                 scope.launch {
-                    send(p) // pong
+                    // GB: empty pong (cmd only) + re-setAppId — do NOT echo the ping.
+                    send(Packets.ping())
                     send(Packets.appId()) // re-handshake on every ping (proven anti-sleep)
                 }
             }
@@ -626,28 +617,21 @@ class KeepFitClient(private val context: Context) {
         }
     }
 
-    /** 0x25 multi-sport: nibble-packed 6×(type,value) @60s; type=0 && value=0 → empty minute. */
+    /**
+     * 0x25 multi-sport — **GB parseSportBlock**:
+     * type = low nibble of byte[5+2i] only (0–15; 1=walk, 2=run);
+     * steps = (byte[6+2i]<<4) | (byte[5+2i]>>4). Bytes 17–19 are NOT type-hi
+     * (folding them produced bogus types → This Week outdoor-run confusion).
+     */
     private fun parseSportDay(p: ByteArray) {
         try {
             val localSec = leU32(p, 1).toLong() and 0xFFFFFFFFL
             val offMs = java.util.TimeZone.getDefault().rawOffset.toLong()
-            val b17 = p[17].toInt() and 0xFF
-            val b18 = p[18].toInt() and 0xFF
-            val b19 = p[19].toInt() and 0xFF
             val rows = ArrayList<Triple<Long, Int, Int>>(6)
             for (i in 0 until 6) {
                 val a = p[5 + i * 2].toInt() and 0xFF
                 val b = p[6 + i * 2].toInt() and 0xFF
-                val typeLow = a and 0x0F
-                val hi = when (i) {
-                    0 -> b17 and 0xF0
-                    1 -> (b17 and 0x0F) shl 4
-                    2 -> b18 and 0xF0
-                    3 -> (b18 and 0x0F) shl 4
-                    4 -> b19 and 0xF0
-                    else -> (b19 and 0x0F) shl 4
-                }
-                val type = typeLow or hi
+                val type = a and 0x0F
                 val value = ((b shl 4) + (a shr 4)) and 0xFFF
                 if (type != 0 || value != 0) {
                     val utc = localSec - offMs / 1000L + i * 60L
@@ -661,6 +645,32 @@ class KeepFitClient(private val context: Context) {
                     .takeLast(2000)
             }
         } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * User/GB-style history pull (NOT on connect): day-by-day activity → sport →
+     * HR → SpO2 for [days] days (GB default chain is 0..2).
+     */
+    fun pullHistory(days: Int = 3) {
+        scope.launch {
+            if (_state.value != LinkState.READY) return@launch
+            log("pullHistory days=$days")
+            _sleepDeep.value = 0
+            _sleepLight.value = 0
+            _sleepAwake.value = 0
+            val n = days.coerceIn(1, 7)
+            for (d in 0 until n) {
+                send(Packets.requestDay("activity", d))
+                kotlinx.coroutines.delay(350)
+                send(Packets.requestDay("sport", d))
+                kotlinx.coroutines.delay(350)
+                send(Packets.requestDay("hr", d))
+                kotlinx.coroutines.delay(350)
+                send(Packets.requestDay("spo2", d))
+                kotlinx.coroutines.delay(350)
+            }
+            log("pullHistory done")
         }
     }
 
@@ -745,7 +755,35 @@ class KeepFitClient(private val context: Context) {
                 send(Packets.battery())
                 send(Packets.featureBits())
                 send(Packets.curSport())
+                // Soft history refresh when user pulls Home (GB: fetch on demand only).
+                pullHistory(days = 3)
             } catch (_: Exception) {
+            }
+        }
+    }
+
+    /**
+     * GB setWeatherData (0x22) — sent on init if weather known and whenever the
+     * watch asks (device-action 5). Placeholder temps until a real weather source
+     * is wired; layout matches GB byte-for-byte (temps are °C, not Kelvin here —
+     * GB stores raw °C in the min/max/cur slots for KeepFit).
+     */
+    fun pushWeather() {
+        scope.launch {
+            try {
+                val now = System.currentTimeMillis() / 1000L
+                // GB layout: ts | zeros | min, max, aq, pm25, uv, aqi, cur (°C)
+                send(
+                    Packets.weather(
+                        ts = now,
+                        low = 24, high = 32,
+                        aq = 0, pm25 = 0, uv = 0, aqi = 0,
+                        cur = 28,
+                    )
+                )
+                log("pushWeather ok")
+            } catch (e: Exception) {
+                log("pushWeather failed: $e")
             }
         }
     }
