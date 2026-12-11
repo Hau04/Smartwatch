@@ -106,15 +106,38 @@ class KeepFitClient(private val context: Context) {
     /** ms epoch when UI started an HR test (optimistic measuring; watchdog anchors here too). */
     @Volatile private var hrSessionStartAt = 0L
 
-    /** UI tapped Start: flip button now; watchdog clears if no 0x14 sample within 12s. */
+    /** UI tapped Start: flip button now; watchdog clears if no 0x14 sample within 5s. */
     fun hrTestStarted() {
         hrSessionStartAt = System.currentTimeMillis()
         _hrMeasuring.value = true
+        log("hrTest start tap")
     }
 
-    /** UI tapped Stop: flip button now; 0x15 ack also clears. */
+    /** UI tapped Stop: flip button now; hrTestStopCmds() delivers the watch commands. */
     fun hrTestStopped() {
         _hrMeasuring.value = false
+        log("hrTest stop tap")
+    }
+
+    /**
+     * Stop commands for the HR test. Sent twice: the watch acked one stop with
+     * rx0x15 but silently ignored another (log 7337859/7337918 — no ack), so
+     * retry once before the autoHr-off cleanup.
+     */
+    fun hrTestStopCmds() {
+        scope.launch {
+            try {
+                log("hrTest stop: close -> retry -> autoHr off")
+                send(Packets.hrLive(false))
+                delay(300)
+                send(Packets.hrLive(false))
+                delay(100)
+                send(Packets.autoHr(false))
+                log("hrTest stop cmds done")
+            } catch (e: Exception) {
+                log("hrTest stop cmds failed: $e")
+            }
+        }
     }
 
     /** True if a real 0x14 bpm sample arrived at/after [t] (for start-poke retry). */
@@ -135,6 +158,7 @@ class KeepFitClient(private val context: Context) {
 
     private var lastPing = 0L
     private var keepaliveJob: kotlinx.coroutines.Job? = null
+    private var hrWatchdogJob: kotlinx.coroutines.Job? = null
     private var scanStopJob: kotlinx.coroutines.Job? = null
 
     /** Auto-reconnect supervisor: true between connect() and explicit disconnect(). */
@@ -413,13 +437,22 @@ class KeepFitClient(private val context: Context) {
                     _hrHistory.value = (_hrHistory.value + (ts to bpm)).takeLast(500)
                 } else if (bpm == 0) {
                     // watch-side HR test completed (final 0x14 with empty reading)
+                    log("hr: bpm=0 completion -> clear + autoHr off")
                     _hrMeasuring.value = false
                     _hrBpm.value = null
+                    sendAsync(Packets.autoHr(false))
                 }
             }
             p[0] == Packets.OP_HR_LIVE_OFF.toByte() -> {
                 // 0x15 close ack (ours or watch auto-close)
+                val wasMeasuring = _hrMeasuring.value
                 _hrMeasuring.value = false
+                if (wasMeasuring) {
+                    // Watch closed by itself (test done) — kill any auto-HR schedule
+                    // so the watch doesn't keep measuring in the background.
+                    log("hr: rx0x15 while measuring -> autoHr off")
+                    sendAsync(Packets.autoHr(false))
+                }
             }
             // getCurSportData response: ts u32le @1, steps u32le @5, distance cm u32le @9, kcal u16 @13 (layout from onGetCurSportData)
             p[0] == Packets.OP_CUR_SPORT.toByte() && p.size >= 9 -> {
@@ -684,20 +717,12 @@ class KeepFitClient(private val context: Context) {
         keepaliveJob?.cancel()
         keepaliveJob = scope.launch {
             while (true) {
-                delay(2_000)
-                // HR measure watchdog: watch finished / stream died without 0x15.
-                // Anchor = latest of real sample or UI session start (optimistic start).
-                if (_hrMeasuring.value) {
-                    val anchor = if (lastHrSampleAt > hrSessionStartAt) lastHrSampleAt else hrSessionStartAt
-                    if (anchor > 0 && System.currentTimeMillis() - anchor > 12_000) {
-                        _hrMeasuring.value = false
-                    }
-                }
-                // Ping every ~10 s: the watch kills an idle LE link ~18 s after connect
-                // (log: connState status=19) — the old 30 s cadence NEVER fired a ping
-                // before the kill, so every session died manual-reconnect only.
                 delay(8_000)
                 try {
+                    // Diagnostics: shows whether the >75s re-handshake fires and how
+                    // fresh lastPing is (watch's pong appears to be rx0x22, not 0x3a).
+                    val age = (System.currentTimeMillis() - lastPing) / 1000
+                    log("keepalive cycle lastPing ${age}s ago")
                     // if watch silent >75s, force re-handshake
                     if (System.currentTimeMillis() - lastPing > 75_000) {
                         send(Packets.appId())
@@ -716,12 +741,35 @@ class KeepFitClient(private val context: Context) {
                 }
             }
         }
+        // HR watchdog on its own 2 s loop (samples arrive ~1.7 s apart): clear
+        // "Measuring…" within ~7 s of the watch going silent. The old check sat
+        // in the keepalive loop with a 12 s threshold and never logged — the UI
+        // stayed stuck for minutes (user report, log …6621799 → …7337859).
+        hrWatchdogJob?.cancel()
+        hrWatchdogJob = scope.launch {
+            while (true) {
+                delay(2_000)
+                try {
+                    if (_hrMeasuring.value) {
+                        val anchor = if (lastHrSampleAt > hrSessionStartAt) lastHrSampleAt else hrSessionStartAt
+                        val silent = System.currentTimeMillis() - anchor
+                        if (anchor > 0 && silent > 5_000) {
+                            log("hr watchdog: no sample ${silent / 1000}s -> clear measuring")
+                            _hrMeasuring.value = false
+                        }
+                    }
+                } catch (t: Throwable) {
+                    log("hr watchdog err: $t")
+                }
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")
     suspend fun send(data: ByteArray) {
         val g = gatt ?: return
         val ch = txChar ?: return
+        log("tx op=0x${Integer.toHexString(data[0].toInt() and 0xFF)} len=${data.size}")
         writeMutex.withLock {
             // One outstanding GATT write at a time — wait for onCharacteristicWrite
             // or multi-packet pushes (alarm 0x0D+0x1C) silently drop the rest.

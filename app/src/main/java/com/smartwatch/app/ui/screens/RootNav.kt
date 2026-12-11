@@ -3027,7 +3027,10 @@ private fun StatRow(vararg pairs: Pair<String, String>) {
 private fun startHrTest(app: SmartwatchApp, scope: kotlinx.coroutines.CoroutineScope) {
     val startedAt = System.currentTimeMillis()
     app.keepFit.hrTestStarted()
-    // Close any stuck page first, then open — retries if watch was busy
+    // Close any stuck page first, then open — retries if watch was busy.
+    // NO autoHr(true,1): that0x19 schedule kept the watch measuring after the
+    // test ended (user report: watch won't stop when phone stops) and the test
+    // screen shows only live bpm + elapsed — the schedule is not needed here.
     scope.launch {
         app.keepFit.send(Packets.hrLive(false))
         delay(120)
@@ -3037,14 +3040,12 @@ private fun startHrTest(app: SmartwatchApp, scope: kotlinx.coroutines.CoroutineS
         if (!app.keepFit.hasHrSampleSince(startedAt)) {
             app.keepFit.send(Packets.hrLive(true))
         }
-        app.keepFit.send(Packets.autoHr(true, 1))
     }
 }
 
 private fun stopHrTest(app: SmartwatchApp) {
     app.keepFit.hrTestStopped()
-    app.keepFit.sendAsync(Packets.hrLive(false))
-    app.keepFit.sendAsync(Packets.autoHr(false))
+    app.keepFit.hrTestStopCmds()
 }
 
 @Composable
