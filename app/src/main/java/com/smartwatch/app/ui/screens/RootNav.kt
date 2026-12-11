@@ -94,6 +94,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartwatch.app.SmartwatchApp
@@ -1191,7 +1192,8 @@ private fun EcgLine(
         drawLine(color.copy(alpha = 0.12f), Offset(0f, baselineAt * sy), Offset(size.width, baselineAt * sy), strokeWidth = 1.dp.toPx())
     }
     val p = Path().apply { pts.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * sx, y * sy) else lineTo(x * sx, y * sy) } }
-    drawPath(gradient ?: Brush.solidColor(color), style = Stroke(strokeW.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val style = Stroke(strokeW.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    if (gradient != null) drawPath(gradient, style = style) else drawPath(color, style = style)
 }
 
 @Composable
@@ -1203,13 +1205,14 @@ private fun DonutRing(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit = {},
 ) {
+    val trackC = mutColor().copy(alpha = 0.22f)
     Box(modifier.size(sz), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(sz)) {
             val sw = stroke.toPx()
             val inset = sw / 2f
             val arcSize = Size(size.width - sw, size.height - sw)
             val tl = Offset(inset, inset)
-            drawArc(mutColor().copy(alpha = 0.22f), 0f, 360f, false, tl, arcSize, style = Stroke(sw))
+            drawArc(trackC, 0f, 360f, false, tl, arcSize, style = Stroke(sw))
             val prog = p ?: return@Canvas
             if (prog <= 0f) return@Canvas
             if (segs != null) {
@@ -1397,7 +1400,7 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                             androidx.compose.foundation.Image(
                                 painter = thumb,
                                 contentDescription = "watch",
-                                contentScale = androidx.compose.ui.layout.ContentScale.Contain,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                                 modifier = Modifier
                                     .size(104.dp)
                                     .shadow(16.dp, RoundedCornerShape(26.dp), clip = false),
