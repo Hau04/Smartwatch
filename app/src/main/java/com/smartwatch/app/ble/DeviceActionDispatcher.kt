@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
@@ -51,7 +52,12 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
     private var findAlarmPlayer: MediaPlayer? = null
     private var findAlarmStop: Runnable? = null
 
+    /** Classic profile status: set when a watch profile reports CONNECTED, cleared on ACL drop. */
+    @Volatile private var classicAclUp = false
+    private var aclReceiverRegistered = false
+
     fun attach(activity: Activity) {
+        registerAclReceiver()
         scope.launch {
             app.keepFit.deviceActions.collectLatest { action -> handle(action) }
         }
@@ -89,8 +95,54 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
         }
         scope.launch {
             app.keepFit.state.collect { st ->
-                if (st == LinkState.READY) connectClassicHfp(app)
+                if (st == LinkState.READY) {
+                    // Do NOT page classic immediately: right after READY the LE link is
+                    // bursting (postConnectInit + pullHistory) and the dual-mode chip
+                    // starves classic page-scan →30 s page timeout (dumpsys A2dp rec).
+                    // Wait for the burst to settle, then retry while classic is down.
+                    kotlinx.coroutines.delay(12_000)
+                    while (app.keepFit.state.value == LinkState.READY && !classicAclUp) {
+                        connectClassicHfp(app)
+                        kotlinx.coroutines.delay(60_000)
+                    }
+                }
             }
+        }
+    }
+
+    /** Classic ACL broadcasts (either side initiates) — kick profiles + track up/down. */
+    private fun registerAclReceiver() {
+        if (aclReceiverRegistered) return
+        aclReceiverRegistered = true
+        val filter = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+        }
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                val dev: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
+                    intent?.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent?.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                }
+                val a = dev?.address ?: return
+                if (a !in watchAddrs()) return
+                val up = intent?.action == BluetoothDevice.ACTION_ACL_CONNECTED
+                dlog("acl $a up=$up")
+                if (up) {
+                    classicAclUp = true
+                    // ACL already exists — bring HFP/A2DP up without paging the radio.
+                    connectClassicHfp(app)
+                } else {
+                    classicAclUp = false
+                }
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            app.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            app.registerReceiver(receiver, filter)
         }
     }
 
@@ -107,19 +159,24 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
      * Dual-mode: LE = …:7A (bonded DUAL), Classic HFP/A2DP radio often …:2F.
      * Try both MACs × (HEADSET + A2DP), force connection policy ALLOWED.
      */
+    private fun watchAddrs(): List<String> {
+        val leAddr = app.settings.watchAddr.value ?: return emptyList()
+        if (leAddr.isBlank()) return emptyList()
+        // Classic twin: same OUI, last byte 0x7A → 0x2F (JYou dual-mode RE).
+        val classicAddr = try {
+            val parts = leAddr.split(":")
+            if (parts.size == 6 && parts[5].equals("7A", ignoreCase = true)) {
+                parts.take(5).joinToString(":") + ":2F"
+            } else leAddr
+        } catch (_: Throwable) { leAddr }
+        return listOf(leAddr, classicAddr).distinct()
+    }
+
     private fun connectClassicHfp(app: SmartwatchApp) {
         try {
             val bm = app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return
-            val leAddr = app.settings.watchAddr.value ?: return
-            if (leAddr.isBlank()) return
-            // Classic twin: same OUI, last byte 0x7A → 0x2F (JYou dual-mode RE).
-            val classicAddr = try {
-                val parts = leAddr.split(":")
-                if (parts.size == 6 && parts[5].equals("7A", ignoreCase = true)) {
-                    parts.take(5).joinToString(":") + ":2F"
-                } else leAddr
-            } catch (_: Throwable) { leAddr }
-            val addrs = listOf(leAddr, classicAddr).distinct()
+            val addrs = watchAddrs()
+            if (addrs.isEmpty()) return
             dlog("classic connect addrs=$addrs")
             for (a in addrs) {
                 val dev = try { bm.adapter.getRemoteDevice(a) } catch (_: Throwable) { continue }
@@ -141,6 +198,9 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
                                 val state = proxy.getConnectionState(dev)
                                 if (state == BluetoothProfile.STATE_CONNECTED) {
                                     dlog("pf=$profile $a already connected")
+                                    if (profile == BluetoothProfile.HEADSET || profile == BluetoothProfile.A2DP) {
+                                        classicAclUp = true
+                                    }
                                 } else {
                                     val m = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
                                     m.isAccessible = true

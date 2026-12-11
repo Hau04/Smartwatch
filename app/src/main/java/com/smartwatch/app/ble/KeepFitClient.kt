@@ -137,6 +137,12 @@ class KeepFitClient(private val context: Context) {
     private var keepaliveJob: kotlinx.coroutines.Job? = null
     private var scanStopJob: kotlinx.coroutines.Job? = null
 
+    /** Auto-reconnect supervisor: true between connect() and explicit disconnect(). */
+    @Volatile private var wantConnected = false
+    @Volatile private var lastAddr: String? = null
+    private var connectStartedAt = 0L
+    private var supervisorRunning = false
+
     private val scanLock = Any()
 
     private val scanCallback = object : ScanCallback() {
@@ -687,14 +693,25 @@ class KeepFitClient(private val context: Context) {
                         _hrMeasuring.value = false
                     }
                 }
-                delay(28_000)
+                // Ping every ~10 s: the watch kills an idle LE link ~18 s after connect
+                // (log: connState status=19) — the old 30 s cadence NEVER fired a ping
+                // before the kill, so every session died manual-reconnect only.
+                delay(8_000)
                 try {
                     // if watch silent >75s, force re-handshake
                     if (System.currentTimeMillis() - lastPing > 75_000) {
                         send(Packets.appId())
                     }
                     send(Packets.ping())
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    log("keepalive send failed: $e -> force link drop")
+                    // Half-dead link: force the GATT state change so the supervisor
+                    // sees DISCONNECTED and reconnects (old code just broke out and
+                    // left READY stuck forever).
+                    try {
+                        gatt?.disconnect()
+                    } catch (_: Exception) {
+                    }
                     break
                 }
             }
@@ -791,7 +808,11 @@ class KeepFitClient(private val context: Context) {
     @SuppressLint("MissingPermission")
     fun connect(address: String) {
         if (_state.value != LinkState.DISCONNECTED) return
+        wantConnected = true
+        lastAddr = address
+        startSupervisor()
         _state.value = LinkState.CONNECTING
+        connectStartedAt = System.currentTimeMillis()
         // Drop any stale GATT from a previous attempt before opening a new one
         try {
             gatt?.close()
@@ -805,11 +826,66 @@ class KeepFitClient(private val context: Context) {
         }
         val device: BluetoothDevice = adapter.getRemoteDevice(address)
         log("connectGatt $address")
-        gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        try {
+            gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        } catch (t: Throwable) {
+            log("connectGatt threw: $t")
+            gatt = null
+            _state.value = LinkState.DISCONNECTED
+            return
+        }
+        if (gatt == null) {
+            log("connectGatt returned null")
+            _state.value = LinkState.DISCONNECTED
+        }
+    }
+
+    /**
+     * Auto-reconnect: the watch terminates LE on its own (status=19 ~18 s after
+     * connect) and nothing used to bring it back — every drop needed a manual tap.
+     * Runs for the process lifetime once connect() has been called; retries every
+     * 4 s while the user still wants the link (explicit disconnect/unpair stops it)
+     * and resets CONNECTING attempts that never got a GATT callback (12 s).
+     */
+    private fun startSupervisor() {
+        if (supervisorRunning) return
+        supervisorRunning = true
+        log("supervisor start")
+        scope.launch {
+            while (true) {
+                delay(4_000)
+                try {
+                    if (!wantConnected) continue
+                    when (_state.value) {
+                        LinkState.DISCONNECTED -> {
+                            val a = lastAddr ?: continue
+                            log("supervisor reconnect $a")
+                            connect(a)
+                        }
+                        LinkState.CONNECTING -> {
+                            if (System.currentTimeMillis() - connectStartedAt > 12_000) {
+                                log("supervisor connect-timeout -> reset")
+                                try {
+                                    gatt?.close()
+                                } catch (_: Exception) {
+                                }
+                                gatt = null
+                                txChar = null
+                                _state.value = LinkState.DISCONNECTED
+                            }
+                        }
+                        else -> {}
+                    }
+                } catch (t: Throwable) {
+                    log("supervisor err: $t")
+                }
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")
     fun disconnect() {
+        wantConnected = false // explicit drop (unpair / manual disconnect) — no auto-revive
         keepaliveJob?.cancel()
         try {
             gatt?.disconnect()
