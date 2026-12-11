@@ -18,12 +18,12 @@ val GradientYellow = Color(0xFFF9E39A)
 val GradientBlue = Color(0xFFD3EAF8)
 
 // ── LIGHT / khaki (Baseus companion reference) ──
-val Bg0 = Color(0xFFF4F2ED)
+val Bg0 = Color(0xFFF4F5F7)
 val Bg1 = Color(0xFFFFFFFF)
 val Bg2 = Color(0xFFFAF8F3)
-val Surface2 = Color(0xFFF0EDE6)
+val Surface2 = Color(0xFFEFEFF3)
 val TextPrimary = Color(0xFF16161A)
-val TextMuted = Color(0xFF6E6E76)
+val TextMuted = Color(0xFF86868F)
 val AccentCyan = Color(0xFF0B3D91)
 
 // ── DARK ──
