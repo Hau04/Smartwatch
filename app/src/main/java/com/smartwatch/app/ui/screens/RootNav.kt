@@ -1048,7 +1048,7 @@ private fun BellGlyph(c: Color, sz: Dp) = Canvas(Modifier.size(sz)) {
         lineTo(21f * u, 16f * u)
         cubicTo(39f * u, 16f * u, 18f * u, 15f * u, 18f * u, 8f * u)
         moveTo(10.3f * u, 20f * u)
-        quadTo(12f * u, 22f * u, 13.7f * u, 20f * u)
+        cubicTo(11.43f * u, 21.33f * u, 12.57f * u, 21.33f * u, 13.7f * u, 20f * u)
     }
     drawPath(p, c, style = Stroke(2f * u, cap = StrokeCap.Round))
 }
@@ -1138,9 +1138,9 @@ private fun WatchGlyph(c: Color, h: Dp) = Canvas(Modifier.width(h * 64f / 88f).h
     val top = Path().apply {
         moveTo(18f * u, 20f * u)
         lineTo(18f * u, 9f * u)
-        quadTo(18f * u, 4f * u, 23f * u, 4f * u)
+        cubicTo(18f * u, 5.67f * u, 19.67f * u, 4f * u, 23f * u, 4f * u)
         lineTo(41f * u, 4f * u)
-        quadTo(46f * u, 4f * u, 46f * u, 9f * u)
+        cubicTo(44.33f * u, 4f * u, 46f * u, 7.33f * u, 46f * u, 9f * u)
         lineTo(46f * u, 20f * u)
     }
     drawPath(top, c, style = Stroke(sw, cap = StrokeCap.Round))
@@ -1148,9 +1148,9 @@ private fun WatchGlyph(c: Color, h: Dp) = Canvas(Modifier.width(h * 64f / 88f).h
     val bot = Path().apply {
         moveTo(18f * u, 66f * u)
         lineTo(18f * u, 79f * u)
-        quadTo(18f * u, 84f * u, 23f * u, 84f * u)
+        cubicTo(18f * u, 82.33f * u, 19.67f * u, 84f * u, 23f * u, 84f * u)
         lineTo(41f * u, 84f * u)
-        quadTo(46f * u, 84f * u, 46f * u, 79f * u)
+        cubicTo(44.33f * u, 84f * u, 46f * u, 80.67f * u, 46f * u, 79f * u)
         lineTo(46f * u, 66f * u)
     }
     drawPath(bot, c, style = Stroke(sw, cap = StrokeCap.Round))
@@ -1193,7 +1193,7 @@ private fun EcgLine(
     }
     val p = Path().apply { pts.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * sx, y * sy) else lineTo(x * sx, y * sy) } }
     val style = Stroke(strokeW.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-    if (gradient != null) drawPath(gradient, style = style) else drawPath(color, style = style)
+    if (gradient != null) drawPath(p, gradient, style = style) else drawPath(p, color, style = style)
 }
 
 @Composable
@@ -1215,9 +1215,9 @@ private fun DonutRing(
             drawArc(trackC, 0f, 360f, false, tl, arcSize, style = Stroke(sw))
             val prog = p ?: return@Canvas
             if (prog <= 0f) return@Canvas
+            val k = prog / 100f
             if (segs != null) {
                 val cols = listOf(Color(0xFFF5C518), Color(0xFF22C55E), Color(0xFF3B82F6), Color(0xFF8B5CF6))
-                val k = prog / 100f
                 segs.forEachIndexed { i, (a, b) ->
                     drawArc(cols[i % cols.size], -90f + 360f * k * a, 360f * k * (b - a), false, tl, arcSize, style = Stroke(sw))
                 }
