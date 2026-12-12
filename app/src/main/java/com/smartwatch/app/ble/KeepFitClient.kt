@@ -471,23 +471,19 @@ class KeepFitClient(private val context: Context) {
                     val ts = leU32(p, 1).toLong() and 0xFFFFFFFFL
                     _hrHistory.value = (_hrHistory.value + (ts to bpm)).takeLast(500)
                 } else if (bpm == 0) {
-                    // watch-side HR test completed (final 0x14 with empty reading)
-                    log("hr: bpm=0 completion -> clear + autoHr off")
+                    // Command ACKs of hrLive(true) also carry bpm=0 — clear only.
+                    // (A previous autoHr(false) here landed3 ms after the open-ack
+                    // and killed the fresh session: no samples → Start button dead
+                    // while the watch was measuring. The5s watchdog handles the
+                    // real "watch finished silently" case.)
                     _hrMeasuring.value = false
                     _hrBpm.value = null
-                    sendAsync(Packets.autoHr(false))
                 }
             }
             p[0] == Packets.OP_HR_LIVE_OFF.toByte() -> {
-                // 0x15 close ack (ours or watch auto-close)
-                val wasMeasuring = _hrMeasuring.value
+                // 0x15 close ack (ours or watch auto-close) — clear only; never
+                // autoHr-off here (the start sequence's own close-ack tripped it).
                 _hrMeasuring.value = false
-                if (wasMeasuring) {
-                    // Watch closed by itself (test done) — kill any auto-HR schedule
-                    // so the watch doesn't keep measuring in the background.
-                    log("hr: rx0x15 while measuring -> autoHr off")
-                    sendAsync(Packets.autoHr(false))
-                }
             }
             // Watch→phone live workout stream (RE Task32: type@1, ts u32le@2-5,
             // steps u32le@6-9, kcal u32le@10-13, ~1 s while a sport is open).
