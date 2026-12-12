@@ -16,7 +16,7 @@ import android.location.LocationManager
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.view.AndroidView
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import org.osmdroid.config.Configuration as OsmdroidConf
@@ -370,7 +370,12 @@ fun RootNav(app: SmartwatchApp) {
                             weekMode = openWeekRec,
                             onBack = { route = "sport" },
                         )
-                        else -> HomeScreen(app, empty = false, onGo = { route = it })
+                        else -> HomeScreen(
+                            app,
+                            empty = false,
+                            onGo = { route = it },
+                            onOpenMap = { mapFrom = "home"; route = "mapworkout" },
+                        )
                     }
                 }
                 if (route in TAB_ROUTES || route == "notify" || route == "healthset") {
@@ -1441,8 +1446,8 @@ private fun MapWorkoutScreen(app: SmartwatchApp, onBack: () -> Unit) {
         }
     }
     val mapView = remember {
-        OsmdroidConf.load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
-        OsmdroidConf.userAgentValue = "SmartwatchApp"
+        OsmdroidConf.getInstance().load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
+        OsmdroidConf.getInstance().userAgentValue = "SmartwatchApp"
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
@@ -1992,6 +1997,7 @@ private fun SportScreen(
     onOpenSportRec: (Triple<Long, Int, Int>) -> Unit,
     onOpenMap: () -> Unit,
 ) {
+    var pendingDelete by remember { mutableStateOf<SportSession?>(null) }
     val stepsWeek = app.keepFit.stepsWeek.collectAsState().value
     val stepsToday = app.keepFit.stepsToday.collectAsState().value
     val weekSum = stepsWeek.sum().takeIf { stepsWeek.any { it > 0 } }
@@ -2089,7 +2095,6 @@ private fun SportScreen(
         val sportHist = app.keepFit.sportHistory.collectAsState().value
         var recPeriod by remember { mutableStateOf(0) } // 0=week, 1=month, 2=year
         val rangePulling = app.keepFit.sportRangePulling.collectAsState().value
-        var pendingDelete by remember { mutableStateOf<SportSession?>(null) }
         LaunchedEffect(recPeriod) {
             val target = when (recPeriod) { 1 -> 30; 2 -> 366; else -> 7 }
             app.keepFit.ensureSportRange(target)
