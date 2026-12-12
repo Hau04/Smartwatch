@@ -376,6 +376,15 @@ class KeepFitClient(private val context: Context) {
                 delay(400)
                 _state.value = LinkState.READY
                 log("READY")
+                // OEM killers (Honor etc.) ignore the DOZE allowlist — the
+                // foreground service is what actually keeps BLE alive in the
+                // background. try/catch: background-start ban on S+ just skips.
+                try {
+                    val svc = android.content.Intent(context, com.smartwatch.app.WatchService::class.java)
+                    androidx.core.content.ContextCompat.startForegroundService(context, svc)
+                } catch (t: Throwable) {
+                    log("start WatchService err: $t")
+                }
                 startKeepalive()
                 val offMs = java.util.TimeZone.getDefault()
                     .getOffset(System.currentTimeMillis())
@@ -1048,6 +1057,18 @@ class KeepFitClient(private val context: Context) {
                 log("pushWeather failed: $e")
             }
         }
+    }
+
+    /**
+     * Cold-start resume (no UI): the user already paired — arm the supervisor
+     * so it reconnects on its own. Called from SmartwatchApp.onCreate, which
+     * also runs when START_STICKY revives the process via WatchService.
+     */
+    fun autoConnect(address: String) {
+        if (_state.value != LinkState.DISCONNECTED) return
+        wantConnected = true
+        lastAddr = address
+        startSupervisor()
     }
 
     @SuppressLint("MissingPermission")

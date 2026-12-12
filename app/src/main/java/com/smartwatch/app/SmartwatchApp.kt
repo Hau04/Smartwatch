@@ -18,5 +18,8 @@ class SmartwatchApp : Application() {
         settings = SettingsRepo(this)
         keepFit = KeepFitClient(this)
         callBridge = CallBridge(keepFit)
+        // Cold-start resume: after a service/process restart the supervisor
+        // reconnects to the saved watch without waiting for the UI.
+        settings.watchAddr.value?.takeIf { it.isNotBlank() }?.let { keepFit.autoConnect(it) }
     }
 }
