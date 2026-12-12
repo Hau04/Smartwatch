@@ -29,10 +29,19 @@ jobs:
           DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
           if [ -n "$DEBUG_KEYSTORE_B64" ]; then
-            mkdir -p "$HOME/.android"
-            printf '%s' "$DEBUG_KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
-            ls -l "$HOME/.android/debug.keystore"
-            echo "stable debug keystore restored"
+            # AGP resolves the debug keystore via ANDROID_USER_HOME/XDG, which on
+            # this toolchain is $HOME/.config/.android (signingReport Store line).
+            # Drop the same keystore at every known location so AGP can never
+            # fall back to generating a fresh random key.
+            TMP="$HOME/.debug.keystore.tmp"
+            printf '%s' "$DEBUG_KEYSTORE_B64" | base64 -d > "$TMP"
+            mkdir -p "$HOME/.android" "$HOME/.config/.android"
+            cp "$TMP" "$HOME/.android/debug.keystore"
+            cp "$TMP" "$HOME/.config/.android/debug.keystore"
+            if [ -n "$ANDROID_USER_HOME" ]; then mkdir -p "$ANDROID_USER_HOME"; cp "$TMP" "$ANDROID_USER_HOME/debug.keystore"; fi
+            rm -f "$TMP"
+            ls -l "$HOME/.android/debug.keystore" "$HOME/.config/.android/debug.keystore"
+            echo "stable debug keystore restored (all known paths)"
           else
             echo "::error::DEBUG_KEYSTORE_B64 missing - refusing to build a random-key APK"
             exit 1
