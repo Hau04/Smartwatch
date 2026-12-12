@@ -150,7 +150,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.key
-import androidx.compose.ui.unit.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
 
 /** Dark palette follows Me → Settings → Theme (system|dark|light), not only system. */
 internal val LocalAppDark = compositionLocalOf { false }
@@ -3275,19 +3275,23 @@ private fun TimeWheel(
     onSelect: (Int) -> Unit,
 ) {
     val itemH = 46.dp
-    val density = LocalDensity.current
-    val itemPx = with(density) { itemH.toPx() }
     val panelH = itemH * 3
+    // Item height in px, learned from layout — avoids Density/LocalDensity.
+    var itemPx by remember { mutableStateOf(0f) }
     val state = rememberLazyListState(initialFirstVisibleItemIndex = selected.coerceIn(0, count - 1))
-    val raw = state.firstVisibleItemIndex +
-        (state.firstVisibleItemScrollOffset.toFloat() / itemPx)
+    val raw = if (itemPx > 0f) {
+        state.firstVisibleItemIndex +
+            (state.firstVisibleItemScrollOffset.toFloat() / itemPx)
+    } else {
+        state.firstVisibleItemIndex.toFloat()
+    }
     val current = raw.roundToInt().coerceIn(0, count - 1)
 
     // Finger/fling settles → animate the nearest item into the band.
     LaunchedEffect(state) {
         var scrolling = false
         snapshotFlow { state.isScrollInProgress }.collect { inProg ->
-            if (scrolling && !inProg && state.firstVisibleItemScrollOffset != 0) {
+            if (scrolling && !inProg && state.firstVisibleItemScrollOffset != 0 && itemPx > 0f) {
                 val target = (state.firstVisibleItemIndex +
                     state.firstVisibleItemScrollOffset / itemPx)
                     .roundToInt().coerceIn(0, count - 1)
@@ -3319,7 +3323,10 @@ private fun TimeWheel(
                 val dist = abs(i - raw)
                 val alpha = (1f - dist * 0.30f).coerceIn(0.25f, 1f)
                 Box(
-                    Modifier.fillMaxWidth().height(itemH),
+                    Modifier.fillMaxWidth().height(itemH)
+                        .onGloballyPositioned { c ->
+                            if (itemPx <= 0f) itemPx = c.size.height.toFloat()
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
