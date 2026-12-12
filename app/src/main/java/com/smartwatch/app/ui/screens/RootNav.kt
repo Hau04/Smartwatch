@@ -1278,7 +1278,6 @@ private fun WatchStatBox(icon: @Composable () -> Unit, v: String, l: String, tin
 
 // ───────────────────────── HOME ─────────────────────────
 
-@Composable
 /**
  * Live watch-workout banner — reads KeepFitClient.sportLive (0x29 stream,
  * ~1 frame/s while a sport is open on the watch). Visible while frames are
@@ -1321,6 +1320,7 @@ private fun WorkoutLiveBanner(app: SmartwatchApp) {
     Spacer(Modifier.height(10.dp))
 }
 
+@Composable
 private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Unit) {
     val state by app.keepFit.state.collectAsState()
     val batt by app.keepFit.battery.collectAsState()
