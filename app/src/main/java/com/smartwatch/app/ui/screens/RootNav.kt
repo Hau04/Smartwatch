@@ -713,7 +713,7 @@ private fun RecMapCard(tracks: List<GpsTrack>) {
                             )
                             allPts.firstOrNull()?.let { p ->
                                 overlays.add(
-                                    Marker().apply {
+                                    Marker(this).apply {
                                         position = p
                                         setIcon(startDotIcon())
                                         setAnchor(0.5f, 0.5f)
@@ -723,7 +723,7 @@ private fun RecMapCard(tracks: List<GpsTrack>) {
                             }
                             allPts.lastOrNull()?.let { p ->
                                 overlays.add(
-                                    Marker().apply {
+                                    Marker(this).apply {
                                         position = p
                                         setIcon(finishPinIcon())
                                         setAnchor(0.5f, 0.85f)
@@ -2693,7 +2693,7 @@ private fun DndScreen(app: SmartwatchApp, onBack: () -> Unit) {
                 Text(
                     "Start",
                     color = mutColor(), fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 14.dp, top = 10.dp),
+                    modifier = Modifier.padding(start = 14.dp, top = 10.dp),
                 )
                 TimeStepper(
                     hour = cfg.dsh,
@@ -2708,7 +2708,7 @@ private fun DndScreen(app: SmartwatchApp, onBack: () -> Unit) {
                 Text(
                     "End",
                     color = mutColor(), fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 14.dp, top = 10.dp),
+                    modifier = Modifier.padding(start = 14.dp, top = 10.dp),
                 )
                 TimeStepper(
                     hour = cfg.deh,
