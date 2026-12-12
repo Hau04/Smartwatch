@@ -3092,14 +3092,20 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
                     // Pace multi-packet 0x0D+0x1C so the watch can absorb each write.
                     // Wire id = slot index 0..4 (vendor JYouPro uses those slots;
                     // our stored ids are UI keys and can exceed the range).
+                    // days: the firmware REQUIRES a nonzero weekday mask — JYou
+                    // always sends one (default weekly=31) and never sends an
+                    // all-zero-days alarm; ours did, so the watch dropped it.
+                    // single=false mirrors JYou's wire default (their UI's single
+                    // switch is miswired and defaults off).
                     alarms.forEachIndexed { idx, a ->
                         Packets.alarm(
                             id = idx.coerceIn(0, 4),
                             hour = a.hour,
                             minute = a.minute,
-                            single = true,
+                            single = false,
                             enable = a.enable,
-                            label = if (a.enable) a.label else "",
+                            days = BooleanArray(7) { true },
+                            label = a.label,
                         ).forEach { pkt ->
                             app.keepFit.send(pkt)
                             kotlinx.coroutines.delay(70)
