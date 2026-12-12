@@ -437,7 +437,7 @@ class KeepFitClient(private val context: Context) {
             lastOpRx[op] = System.currentTimeMillis()
             // Record opcodes keep full payload: 0x13 sport-report layout is not
             // RE'd yet — hex in the log is the capture we decode it from.
-            if (op == 0x13 || op == 0x29) {
+            if (op == 0x13 || op == 0x29 || op == 0x25) {
                 log("rx hex " + p.joinToString(" ") { String.format("%02x", it) })
             }
         }
@@ -716,6 +716,27 @@ class KeepFitClient(private val context: Context) {
         }
     }
 
+    // ── Sport record deletion (Sport page 🗑) ─────────────────────────────
+    // Records are re-arrived on every pullHistory, so a delete must persist
+    // and filter at append-time — otherwise the row returns on the next sync.
+    // Keyed by the row's minute timestamp (unique; rows are per-minute).
+    private val sportPrefs = context.getSharedPreferences("keepfit_sport", Context.MODE_PRIVATE)
+    @Volatile private var deletedSportTs: Set<Long> =
+        sportPrefs.getStringSet("deleted_ts", emptySet())!!.mapNotNull { it.toLongOrNull() }.toSet()
+
+    fun deleteSportSession(startTs: Long, endTs: Long, type: Int) {
+        val doomed = _sportHistory.value.filter {
+            it.first in startTs..endTs && it.second == type
+        }.map { it.first }
+        if (doomed.isEmpty()) return
+        deletedSportTs = deletedSportTs + doomed.toSet()
+        sportPrefs.edit()
+            .putStringSet("deleted_ts", deletedSportTs.map { it.toString() }.toSet())
+            .apply()
+        _sportHistory.value = _sportHistory.value.filter { it.first !in deletedSportTs }
+        log("sport: deleted session $startTs..$endTs type=$type (${doomed.size} rows)")
+    }
+
     /**
      * 0x25 multi-sport — **GB parseSportBlock**:
      * type = low nibble of byte[5+2i] only (0–15; 1=walk, 2=run);
@@ -738,7 +759,7 @@ class KeepFitClient(private val context: Context) {
                 }
             }
             if (rows.isNotEmpty()) {
-                _sportHistory.value = (_sportHistory.value + rows)
+                _sportHistory.value = (_sportHistory.value + rows.filter { it.first !in deletedSportTs })
                     .distinctBy { it.first }
                     .sortedBy { it.first }
                     .takeLast(2000)
@@ -793,6 +814,38 @@ class KeepFitClient(private val context: Context) {
             val last = lastOpRx[op] ?: 0L
             if (last > beforeSend && System.currentTimeMillis() - last >= quietMs) return
             delay(50)
+        }
+    }
+
+    /**
+     * Fetch sport days (kind=sport) up to [targetDays) response-paced for the
+     * Sport page's Week/Month/Year browsing. Stops early after [stopAfterEmpty]
+     * consecutive empty days — the watch's detail horizon (typically ~30 days);
+     * grinding through a year of empties would take forever. Days0–2 come from
+     * the connect-time pullHistory (sportRangeFetched starts at 2).
+     */
+    @Volatile var sportRangeFetched = 2 private set
+    private val _sportRangePulling = MutableStateFlow(false)
+    val sportRangePulling: StateFlow<Boolean> = _sportRangePulling.asStateFlow()
+
+    suspend fun ensureSportRange(targetDays: Int, stopAfterEmpty: Int = 14) {
+        if (targetDays <= sportRangeFetched) return
+        _sportRangePulling.value = true
+        try {
+            var empty = 0
+            var d = sportRangeFetched + 1
+            while (d < targetDays && empty < stopAfterEmpty) {
+                val before = _sportHistory.value.size
+                val t = lastOpRx[0x25] ?: 0L
+                send(Packets.requestDay("sport", d))
+                awaitOpQuiet(0x25, t)
+                if (_sportHistory.value.size == before) empty++ else empty = 0
+                sportRangeFetched = d
+                d++
+            }
+            log("sportRange: to day ${sportRangeFetched - 1} (target $targetDays, emptyStreak=$empty)")
+        } finally {
+            _sportRangePulling.value = false
         }
     }
 

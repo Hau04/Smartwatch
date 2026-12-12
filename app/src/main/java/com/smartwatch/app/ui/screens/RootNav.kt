@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -175,11 +176,17 @@ private val HEALTH_STAGES = listOf(
 
 private val WEEK_DAYS = listOf("M", "T", "W", "T", "F", "S", "S")
 
-/** 0x25 multi-sport type → (name, emoji). Vendor step classes: 0=walk, 1=run, 8=bike. */
+/**
+ * 0x25 multi-sport type → (name, emoji). GB parseSportBlock: low nibble only —
+ * **1=WALKING, 2=RUNNING** (verified: this watch streamed type=1 for a walk on
+ * both 0x29 and 0x25; the old table here was off — it labeled walks "Run").
+ * 0 = filler/other. Labels for 3–15 kept from the older vendor table —
+ * unverified; 0x25 rx hex is now logged to settle them from the next capture.
+ */
 private fun sportLabel(type: Int): Pair<String, String> = when (type) {
-    0 -> "Walk" to "🚶"
-    1 -> "Run" to "🏃"
-    2 -> "Jogging" to "🏃"
+    0 -> "Other" to "🏅"
+    1 -> "Walk" to "🚶"
+    2 -> "Run" to "🏃"
     3 -> "Hiking" to "🥾"
     4 -> "Trail Run" to "🏃"
     5 -> "Treadmill" to "🏃"
@@ -1282,14 +1289,14 @@ private fun WatchStatBox(icon: @Composable () -> Unit, v: String, l: String, tin
  * Live watch-workout banner — reads KeepFitClient.sportLive (0x29 stream,
  * ~1 frame/s while a sport is open on the watch). Visible while frames are
  * fresh; the client's housekeeping flips ended=true ~8 s after the stream
- * stops, which hides it. Label is type-agnostic on purpose: this watch
- * streamed type=1 for a *walk*, so sportLabel()'s 0x25 enum can't be trusted
- * for the live channel (Task32: onReadCurrentSportData, type@1).
+ * stops, which hides it. Label via sportLabel() — GB low-nibble enum
+ * (1=WALKING verified: this watch streamed type=1 for a walk).
  */
 @Composable
 private fun WorkoutLiveBanner(app: SmartwatchApp) {
     val sl = app.keepFit.sportLive.collectAsState().value
     if (sl == null || sl.ended || System.currentTimeMillis() - sl.lastAt > 12_000L) return
+    val (wName, wEmoji) = sportLabel(sl.type)
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = AccentAmber.copy(alpha = 0.12f)),
@@ -1299,11 +1306,11 @@ private fun WorkoutLiveBanner(app: SmartwatchApp) {
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("🏃", fontSize = 22.sp)
+            Text(wEmoji, fontSize = 22.sp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Workout in progress",
+                    "$wName in progress",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
                     color = txtColor(),
@@ -1810,6 +1817,12 @@ private fun SportScreen(
 
         // Real multi-sport day samples from watch (0x25 pull)
         val sportHist = app.keepFit.sportHistory.collectAsState().value
+        var recPeriod by remember { mutableStateOf(0) } // 0=week, 1=month, 2=year
+        val rangePulling = app.keepFit.sportRangePulling.collectAsState().value
+        LaunchedEffect(recPeriod) {
+            val target = when (recPeriod) { 1 -> 30; 2 -> 366; else -> 7 }
+            app.keepFit.ensureSportRange(target)
+        }
         if (sportHist.isNotEmpty()) {
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -1817,27 +1830,64 @@ private fun SportScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
             ) {
                 Column(Modifier.padding(16.dp)) {
+                    val sessions = remember(sportHist, recPeriod) {
+                        val nowS = System.currentTimeMillis() / 1000L
+                        val cutoff = nowS - when (recPeriod) {
+                            1 -> 30L * 86400L
+                            2 -> 366L * 86400L
+                            else -> 7L * 86400L
+                        }
+                        val cap = when (recPeriod) { 1 -> 40; 2 -> 100; else -> 6 }
+                        aggregateSportSessions(sportHist, app.keepFit.hrHistory.value, emptyList())
+                            .filter { it.startTs >= cutoff }
+                            .takeLast(cap)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("🏃 ", fontSize = 14.sp)
                         Text("Records", fontWeight = FontWeight.SemiBold, color = txtColor(), modifier = Modifier.weight(1f))
-                        Text(
-                            "${remember(sportHist) { aggregateSportSessions(sportHist, app.keepFit.hrHistory.value, emptyList()).size }} sessions",
-                            fontSize = 12.sp,
-                            color = mutColor(),
-                        )
+                        Text("${sessions.size} sessions", fontSize = 12.sp, color = mutColor())
                     }
                     Spacer(Modifier.height(10.dp))
-                    val sessions = remember(sportHist) {
-                        aggregateSportSessions(sportHist, app.keepFit.hrHistory.value, emptyList())
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf("Week", "Month", "Year").forEachIndexed { i, label ->
+                            val active = recPeriod == i
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(if (active) AccentAmber else card2Color())
+                                    .clickable { recPeriod = i }
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (active) Color(0xFF16161A) else mutColor(),
+                                )
+                            }
+                        }
+                        if (rangePulling) {
+                            Spacer(Modifier.weight(1f))
+                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = AccentAmber)
+                        }
                     }
+                    if (rangePulling) {
+                        Spacer(Modifier.height(6.dp))
+                        Text("Loading older records…", fontSize = 11.5.sp, color = mutColor())
+                    }
+                    Spacer(Modifier.height(10.dp))
                     if (sessions.isEmpty()) {
                         Text(
-                            "No sessions yet — finish a run on the watch, then sync.",
+                            if (recPeriod == 0) "No sessions yet — start a workout on the watch, then sync."
+                            else "No records in this period.",
                             fontSize = 12.5.sp,
                             color = mutColor(),
                         )
                     } else {
-                        sessions.takeLast(6).reversed().forEach { s ->
+                        sessions.reversed().forEach { s ->
                             val (sName, sEmoji) = sportLabel(s.type)
                             val t = remember(s.startTs) {
                                 java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
@@ -1875,6 +1925,14 @@ private fun SportScreen(
                                         Text("%.2f km".format(s.km), fontSize = 11.sp, color = mutColor())
                                     }
                                 }
+                                Spacer(Modifier.width(4.dp))
+                                Box(
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .clickable { app.keepFit.deleteSportSession(s.startTs, s.endTs, s.type) }
+                                        .padding(6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) { Text("🗑", fontSize = 14.sp) }
                             }
                         }
                     }
