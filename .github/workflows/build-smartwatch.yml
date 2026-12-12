@@ -1,6 +1,6 @@
-name: Build Smartwatch APK
+﻿name: Build Smartwatch APK
 
-# Builds the Kotlin+Compose Smartwatch app. MANUAL ONLY — no push/PR triggers.
+# Builds the Kotlin+Compose Smartwatch app. MANUAL ONLY â€” no push/PR triggers.
 on:
   workflow_dispatch:
     inputs:
@@ -24,6 +24,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Restore stable debug keystore (same signature every run)
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            mkdir -p "$HOME/.android"
+            printf '%s' "$DEBUG_KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+            ls -l "$HOME/.android/debug.keystore"
+            echo "stable debug keystore restored"
+          else
+            echo "::warning::DEBUG_KEYSTORE_B64 missing - runner will generate a random key"
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -81,9 +93,9 @@ jobs:
           body: |
             Smartwatch **v1.1.1** (Kotlin + Compose).
             - Baseus-style entry page: My Device card, gradient header, quick actions
-            - Theme follows **system** (dark ⇄ light/khaki); dark entry is fully dark
+            - Theme follows **system** (dark â‡„ light/khaki); dark entry is fully dark
             - Buttons always respond (Find watch / Sync time / Reconnect + toasts)
             - App icon = GTR Mini watch photo
             - Remote shutter: system camera + accessibility volume inject
-            - WhatsApp: stickers → readable text; VoIP → watch accept/decline
+            - WhatsApp: stickers â†’ readable text; VoIP â†’ watch accept/decline
             - Verify with the attached `.sha256`.

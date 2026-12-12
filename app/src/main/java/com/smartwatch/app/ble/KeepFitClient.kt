@@ -32,6 +32,21 @@ import java.util.UUID
 enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, READY }
 
 /**
+ * Watch→phone live workout stream (opcode 0x29): while a sport session is open
+ * on the watch the firmware pushes ~1 s cadence (RE Task32: `29 01 <ts u32le>
+ * <steps u32le> <calories u32le>`). [lastAt] = ms epoch of the latest frame;
+ * [ended] flips true when the stream stops >8 s (workout finished on the watch).
+ */
+data class SportLive(
+    val type: Int,
+    val ts: Long,
+    val steps: Int,
+    val kcal: Int,
+    val lastAt: Long,
+    val ended: Boolean,
+)
+
+/**
  * Direct KeepFit GATT link: handshake with 0x48, pong 0x3a pings,
  * expose RX packets as a flow. No vendor SDK.
  */
@@ -155,6 +170,14 @@ class KeepFitClient(private val context: Context) {
 
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
+
+    /** Live watch-workout stream state (null = no0x29 seen this session). */
+    private val _sportLive = MutableStateFlow<SportLive?>(null)
+    val sportLive: StateFlow<SportLive?> = _sportLive.asStateFlow()
+
+    /** ms epoch of last rx per opcode — response pacing for the history chain. */
+    private val lastOpRx = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+    @Volatile private var lastSportRefreshAt = 0L
 
     private var lastPing = 0L
     private var keepaliveJob: kotlinx.coroutines.Job? = null
@@ -394,7 +417,19 @@ class KeepFitClient(private val context: Context) {
 
     private fun handleRx(value: ByteArray) {
         val p = value.copyOf()
-        log("rx op=0x${if (p.isNotEmpty()) Integer.toHexString(p[0].toInt() and 0xFF) else "??"} len=${p.size}")
+        if (p.isNotEmpty()) {
+            val op = p[0].toInt() and 0xFF
+            // b1 = sub-op (0x16: F0/AA/A0/FF/96 …) — tells a real row from a
+            // watch-side FAIL (0x96), which used to be invisible in the log.
+            val b1 = if (p.size > 1) Integer.toHexString(p[1].toInt() and 0xFF) else "--"
+            log("rx op=0x${Integer.toHexString(op)} b1=0x$b1 len=${p.size}")
+            lastOpRx[op] = System.currentTimeMillis()
+            // Record opcodes keep full payload: 0x13 sport-report layout is not
+            // RE'd yet — hex in the log is the capture we decode it from.
+            if (op == 0x13 || op == 0x29) {
+                log("rx hex " + p.joinToString(" ") { String.format("%02x", it) })
+            }
+        }
         _packets.tryEmit(p)
         when {
             p.isEmpty() -> Unit
@@ -452,6 +487,22 @@ class KeepFitClient(private val context: Context) {
                     // so the watch doesn't keep measuring in the background.
                     log("hr: rx0x15 while measuring -> autoHr off")
                     sendAsync(Packets.autoHr(false))
+                }
+            }
+            // Watch→phone live workout stream (RE Task32: type@1, ts u32le@2-5,
+            // steps u32le@6-9, kcal u32le@10-13, ~1 s while a sport is open).
+            p[0] == 0x29.toByte() && p.size >= 14 -> {
+                val stL = leU32(p, 6)
+                val kcL = leU32(p, 10)
+                if (stL in 0..500_000 && kcL in 0..100_000) {
+                    _sportLive.value = SportLive(
+                        type = p[1].toInt() and 0xFF,
+                        ts = leU32(p, 2).toLong() and 0xFFFFFFFFL,
+                        steps = stL,
+                        kcal = kcL,
+                        lastAt = System.currentTimeMillis(),
+                        ended = false,
+                    )
                 }
             }
             // getCurSportData response: ts u32le @1, steps u32le @5, distance cm u32le @9, kcal u16 @13 (layout from onGetCurSportData)
@@ -700,16 +751,39 @@ class KeepFitClient(private val context: Context) {
             _sleepAwake.value = 0
             val n = days.coerceIn(1, 7)
             for (d in 0 until n) {
+                // Response-paced GB chain: wait for each reply to drain before the
+                // next request. The old blind350 ms burst overran the watch while
+                // it was still writing flash → only day0 landed ("u can only pull
+                // data of that day" — yesterday's HR never arrived).
+                var t = lastOpRx[0x10] ?: 0L
                 send(Packets.requestDay("activity", d))
-                kotlinx.coroutines.delay(350)
+                awaitOpQuiet(0x10, t)
+                t = lastOpRx[0x25] ?: 0L
                 send(Packets.requestDay("sport", d))
-                kotlinx.coroutines.delay(350)
+                awaitOpQuiet(0x25, t)
+                t = lastOpRx[0x16] ?: 0L
                 send(Packets.requestDay("hr", d))
-                kotlinx.coroutines.delay(350)
+                awaitOpQuiet(0x16, t, quietMs = 500, maxMs = 4000)
+                t = lastOpRx[0x40] ?: 0L
                 send(Packets.requestDay("spo2", d))
-                kotlinx.coroutines.delay(350)
+                awaitOpQuiet(0x40, t)
+                delay(200)
             }
             log("pullHistory done")
+        }
+    }
+
+    /**
+     * Suspend until opcode [op] has a frame newer than [beforeSend] that has
+     * then been quiet for [quietMs] (multi-frame replies like0x16 drain first),
+     * giving up after [maxMs] so a silent watch can't stall the chain.
+     */
+    private suspend fun awaitOpQuiet(op: Int, beforeSend: Long, quietMs: Long = 350, maxMs: Long = 2500) {
+        val t0 = System.currentTimeMillis()
+        while (System.currentTimeMillis() - t0 < maxMs) {
+            val last = lastOpRx[op] ?: 0L
+            if (last > beforeSend && System.currentTimeMillis() - last >= quietMs) return
+            delay(50)
         }
     }
 
@@ -756,6 +830,25 @@ class KeepFitClient(private val context: Context) {
                         if (anchor > 0 && silent > 5_000) {
                             log("hr watchdog: no sample ${silent / 1000}s -> clear measuring")
                             _hrMeasuring.value = false
+                        }
+                    }
+                    // Watch-workout tracking: while0x29 flows, refresh day totals
+                    // (0x03) every ~10 s so Home stays live mid-workout; when the
+                    // stream stops >8 s the workout ended on the watch → re-pull
+                    // history after5 s so the finished record lands in the app.
+                    val sl = _sportLive.value
+                    if (sl != null && !sl.ended) {
+                        val silent = System.currentTimeMillis() - sl.lastAt
+                        if (silent > 8_000) {
+                            _sportLive.value = sl.copy(ended = true)
+                            log("sportLive: workout stream ended (${silent / 1000}s silent) -> pullHistory in5s")
+                            scope.launch {
+                                delay(5_000)
+                                pullHistory(days = 3)
+                            }
+                        } else if (System.currentTimeMillis() - lastSportRefreshAt > 10_000) {
+                            lastSportRefreshAt = System.currentTimeMillis()
+                            sendAsync(Packets.curSport())
                         }
                     }
                 } catch (t: Throwable) {
