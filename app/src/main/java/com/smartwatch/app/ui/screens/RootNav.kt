@@ -1279,6 +1279,48 @@ private fun WatchStatBox(icon: @Composable () -> Unit, v: String, l: String, tin
 // ───────────────────────── HOME ─────────────────────────
 
 @Composable
+/**
+ * Live watch-workout banner — reads KeepFitClient.sportLive (0x29 stream,
+ * ~1 frame/s while a sport is open on the watch). Visible while frames are
+ * fresh; the client's housekeeping flips ended=true ~8 s after the stream
+ * stops, which hides it. Label is type-agnostic on purpose: this watch
+ * streamed type=1 for a *walk*, so sportLabel()'s 0x25 enum can't be trusted
+ * for the live channel (Task32: onReadCurrentSportData, type@1).
+ */
+@Composable
+private fun WorkoutLiveBanner(app: SmartwatchApp) {
+    val sl = app.keepFit.sportLive.collectAsState().value
+    if (sl == null || sl.ended || System.currentTimeMillis() - sl.lastAt > 12_000L) return
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = AccentAmber.copy(alpha = 0.12f)),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("🏃", fontSize = 22.sp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Workout in progress",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    color = txtColor(),
+                )
+                Text(
+                    "%,d steps · %,d kcal".format(sl.steps.toLong(), sl.kcal.toLong()),
+                    fontSize = 13.sp,
+                    color = mutColor(),
+                )
+            }
+            Box(Modifier.size(10.dp).background(AccentAmber, CircleShape))
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+}
+
 private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Unit) {
     val state by app.keepFit.state.collectAsState()
     val batt by app.keepFit.battery.collectAsState()
@@ -1337,6 +1379,8 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                 contentAlignment = Alignment.Center,
             ) { Text("＋", fontSize = 18.sp, color = txtColor()) }
         }
+
+        WorkoutLiveBanner(app)
 
         SectionTitle("My Device")
         Card(
@@ -1680,6 +1724,8 @@ private fun SportScreen(
             .verticalScroll(rememberScrollState()),
     ) {
         AppHeader("Sport", end = "🎯")
+
+        WorkoutLiveBanner(app)
 
         Card(
             shape = RoundedCornerShape(16.dp),
