@@ -34,8 +34,15 @@ jobs:
             ls -l "$HOME/.android/debug.keystore"
             echo "stable debug keystore restored"
           else
-            echo "::warning::DEBUG_KEYSTORE_B64 missing - runner will generate a random key"
+            echo "::error::DEBUG_KEYSTORE_B64 missing - refusing to build a random-key APK"
+            exit1
           fi
+
+      - name: Stamp versionCode from run number
+        run: |
+          RC=$((1000 + GITHUB_RUN_NUMBER))
+          sed -i -E "s/versionCode[[:space:]]*=[[:space:]]*[0-9]+/versionCode = ${RC}/" app/build.gradle.kts
+          grep -n "versionCode" app/build.gradle.kts
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -60,6 +67,16 @@ jobs:
 
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
+
+      - name: Verify stable signature (fail on random key)
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n1)
+          EXPECTED=$(keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android 2>/dev/null | grep -m1 "SHA256:" | sed 's/.*SHA256: *//' | tr -d ':' | tr 'A-F' 'a-f')
+          ACTUAL=$(apksigner verify --print-certs "$APK" | grep -m1 "SHA-256 digest" | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "stable=$EXPECTED"
+          echo "apk=$ACTUAL"
+          if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then echo "::error::APK signature drifted from stable keystore"; exit1; fi
+          echo "signature OK"
 
       - name: Collect APK + checksum
         run: |
