@@ -416,4 +416,36 @@ object Packets {
         }
         return out
     }
+
+    /**
+     * Gadgetbridge/JYou alarm wire — the format THIS watch actually stores
+     * (verified: alarm appeared on-watch via Gadgetbridge; the 20-byte 0x0D
+     * JYouPro packet is echoed by the firmware but never stored).
+     *
+     * Frame (10 B): [cmd, hour i32BE, minute i32BE, sum(bytes0..8)].
+     * slot 0..2 -> cmd 0x09 / 0x22 / 0x23; disabled = hour/minute -1
+     * (0xFFFFFFFF each). Daily only — the JYou dialect has no day mask.
+     */
+    fun alarmJyou(slot: Int, hour: Int, minute: Int, enabled: Boolean): ByteArray {
+        val cmd = when (slot) {
+            0 -> 0x09
+            1 -> 0x22
+            2 -> 0x23
+            else -> return ByteArray(0)
+        }
+        val h = if (enabled) hour else -1
+        val m = if (enabled) minute else -1
+        val p = byteArrayOf(
+            cmd.toByte(),
+            ((h ushr 24) and 0xFF).toByte(), ((h ushr 16) and 0xFF).toByte(),
+            ((h ushr 8) and 0xFF).toByte(), (h and 0xFF).toByte(),
+            ((m ushr 24) and 0xFF).toByte(), ((m ushr 16) and 0xFF).toByte(),
+            ((m ushr 8) and 0xFF).toByte(), (m and 0xFF).toByte(),
+            0,
+        )
+        var sum = 0
+        for (i in 0 until 9) sum += p[i].toInt()
+        p[9] = sum.toByte()
+        return p
+    }
 }

@@ -451,7 +451,10 @@ class KeepFitClient(private val context: Context) {
             // RE'd yet — hex in the log is the capture we decode it from.
             // 0x0d/0x1c: alarm push/report — the watch reports its OWN alarms
             // (set on-watch) as this pair; byte3/4 = hour/minute we need.
-            if (op == 0x13 || op == 0x29 || op == 0x25 || op == 0x0d || op == 0x1c) {
+            // 0x09/0x22/0x23 rx = echo/reply to the JYou10-byte alarm frames.
+            if (op == 0x13 || op == 0x29 || op == 0x25 || op == 0x0d || op == 0x1c ||
+                op == 0x09 || op == 0x22 || op == 0x23
+            ) {
                 log("rx hex " + p.joinToString(" ") { String.format("%02x", it) })
             }
         }
@@ -980,7 +983,9 @@ class KeepFitClient(private val context: Context) {
         val txOp = data[0].toInt() and 0xFF
         log("tx op=0x${Integer.toHexString(txOp)} len=${data.size}")
         // Full hex for alarm packets — proves what actually hit the air.
-        if (txOp == 0x0d || txOp == 0x1c) {
+        // 0x09/0x22/0x23 = the Gadgetbridge/JYou10-byte alarm frames that
+        // this watch is proven to store (0x0d/0x1c kept for comparison).
+        if (txOp == 0x0d || txOp == 0x1c || txOp == 0x09 || txOp == 0x22 || txOp == 0x23) {
             log("tx hex " + data.joinToString(" ") { String.format("%02x", it) })
         }
         writeMutex.withLock {

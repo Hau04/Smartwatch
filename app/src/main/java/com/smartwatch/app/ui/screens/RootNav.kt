@@ -3089,35 +3089,26 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
                         ).show()
                         return@launch
                     }
-                    // Pace multi-packet 0x0D+0x1C so the watch can absorb each write.
-                    // Wire id = slot index 0..4 (vendor JYouPro uses those slots;
-                    // our stored ids are UI keys and can exceed the range).
-                    // days: the firmware REQUIRES a nonzero weekday mask — JYou
-                    // always sends one (default weekly=31) and never sends an
-                    // all-zero-days alarm; ours did, so the watch dropped it.
-                    // single=false mirrors JYou's wire default (their UI's single
-                    // switch is miswired and defaults off).
-                    alarms.forEachIndexed { idx, a ->
-                        Packets.alarm(
-                            id = idx.coerceIn(0, 4),
-                            hour = a.hour,
-                            minute = a.minute,
-                            single = false,
-                            enable = a.enable,
-                            days = BooleanArray(7) { true },
-                            label = a.label,
-                        ).forEach { pkt ->
-                            app.keepFit.send(pkt)
-                            kotlinx.coroutines.delay(70)
-                        }
-                        kotlinx.coroutines.delay(40)
+                    // Gadgetbridge/JYou alarm wire — the ONLY format this
+                    // watch has been proven to store (alarm visibly appeared
+                    // on-watch from Gadgetbridge). 10-byte checksum frame,
+                    // slot 0..2 = cmd 0x09/0x22/0x23, disabled = -1/-1.
+                    // The old 20-byte 0x0D JYouPro packet is echoed by the
+                    // firmware but never stored — replaced, not augmented.
+                    val jyou = alarms.take(3)
+                    jyou.forEachIndexed { idx, a ->
+                        app.keepFit.send(
+                            Packets.alarmJyou(idx, a.hour, a.minute, a.enable),
+                        )
+                        kotlinx.coroutines.delay(110)
                     }
                     synced = true
                     kotlinx.coroutines.delay(2000)
                     synced = false
                     Toast.makeText(
                         context,
-                        "${alarms.count { it.enable }} alarm(s) sent ✓",
+                        "${jyou.count { it.enable }} alarm(s) sent ✓" +
+                            if (alarms.size > 3) " (max 3)" else "",
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
