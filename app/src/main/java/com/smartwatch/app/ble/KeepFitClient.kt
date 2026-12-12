@@ -449,7 +449,9 @@ class KeepFitClient(private val context: Context) {
             lastOpRx[op] = System.currentTimeMillis()
             // Record opcodes keep full payload: 0x13 sport-report layout is not
             // RE'd yet — hex in the log is the capture we decode it from.
-            if (op == 0x13 || op == 0x29 || op == 0x25) {
+            // 0x0d/0x1c: alarm push/report — the watch reports its OWN alarms
+            // (set on-watch) as this pair; byte3/4 = hour/minute we need.
+            if (op == 0x13 || op == 0x29 || op == 0x25 || op == 0x0d || op == 0x1c) {
                 log("rx hex " + p.joinToString(" ") { String.format("%02x", it) })
             }
         }
@@ -975,7 +977,12 @@ class KeepFitClient(private val context: Context) {
     suspend fun send(data: ByteArray) {
         val g = gatt ?: return
         val ch = txChar ?: return
-        log("tx op=0x${Integer.toHexString(data[0].toInt() and 0xFF)} len=${data.size}")
+        val txOp = data[0].toInt() and 0xFF
+        log("tx op=0x${Integer.toHexString(txOp)} len=${data.size}")
+        // Full hex for alarm packets — proves what actually hit the air.
+        if (txOp == 0x0d || txOp == 0x1c) {
+            log("tx hex " + data.joinToString(" ") { String.format("%02x", it) })
+        }
         writeMutex.withLock {
             // One outstanding GATT write at a time — wait for onCharacteristicWrite
             // or multi-packet pushes (alarm 0x0D+0x1C) silently drop the rest.
