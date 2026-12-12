@@ -824,7 +824,8 @@ class KeepFitClient(private val context: Context) {
      * grinding through a year of empties would take forever. Days0–2 come from
      * the connect-time pullHistory (sportRangeFetched starts at 2).
      */
-    @Volatile var sportRangeFetched = 2 private set
+    @Volatile var sportRangeFetched = 2
+        private set
     private val _sportRangePulling = MutableStateFlow(false)
     val sportRangePulling: StateFlow<Boolean> = _sportRangePulling.asStateFlow()
 
