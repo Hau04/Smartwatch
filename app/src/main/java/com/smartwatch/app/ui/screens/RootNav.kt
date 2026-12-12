@@ -52,6 +52,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -238,6 +241,35 @@ fun RootNav(app: SmartwatchApp) {
     var route by remember { mutableStateOf("home") }
     var mapFrom by remember { mutableStateOf("home") } // map workout back-target
     var healthStage by remember { mutableIntStateOf(0) } // health deep-link: 0=heart, 2=sleep, 4=data
+    var navHistory by remember { mutableStateOf(listOf<String>()) }
+    fun navTo(r: String) {
+        if (r != route) {
+            navHistory = navHistory + route
+            route = r
+        }
+    }
+    // Home cards deep-link into HealthScreen's internal stages (the bare
+    // heart/sleep/data routes are dead ends: no back button, no bottom nav).
+    val homeGo: (String) -> Unit = { r ->
+        when (r) {
+            "heart" -> { healthStage = 0; navTo("health") }
+            "sleep" -> { healthStage = 2; navTo("health") }
+            "data" -> { healthStage = 4; navTo("health") }
+            else -> navTo(r)
+        }
+    }
+    // System back = previous page; only the root pops out of the app.
+    BackHandler(enabled = route != "home" && route != "home-empty") {
+        var h = navHistory
+        while (h.isNotEmpty() && h.last() == route) h = h.dropLast(1)
+        if (h.isNotEmpty()) {
+            route = h.last()
+            navHistory = h.dropLast(1)
+        } else {
+            route = if (app.settings.watchAddr.value.isNullOrBlank()) "home-empty" else "home"
+            navHistory = emptyList()
+        }
+    }
     var openedSportRec by remember { mutableStateOf<Triple<Long, Int, Int>?>(null) }
     var openWeekRec by remember { mutableStateOf(false) }
     val themeMode by app.settings.themeMode.collectAsState()
@@ -284,21 +316,14 @@ fun RootNav(app: SmartwatchApp) {
                     },
                 )
             } else {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (route) {
                         "home", "home-empty" -> HomeScreen(
                             app,
                             empty = route == "home-empty",
-                            onGo = { r ->
-                                when (r) {
-                                    "heart" -> { healthStage = 0; route = "health" }
-                                    "sleep" -> { healthStage = 2; route = "health" }
-                                    "data" -> { healthStage = 4; route = "health" }
-                                    else -> route = r
-                                }
-                            },
-                            onOpenMap = { mapFrom = "home"; route = "mapworkout" },
+                            onGo = homeGo,
+                            onOpenMap = { mapFrom = "home"; navTo("mapworkout") },
                         )
                         "add" -> AddDeviceScreen(
                             app,
@@ -315,26 +340,26 @@ fun RootNav(app: SmartwatchApp) {
                                 runPaused = false
                                 runElapsed = 0L
                                 runAvg = "—"; runMax = "—"; runMin = "—"
-                                route = "run"
+                                navTo("run")
                             },
                             onOpenWeekRec = {
                                 openWeekRec = true
                                 openedSportRec = null
-                                route = "recdetail"
+                                navTo("recdetail")
                             },
                             onOpenSportRec = { rec ->
                                 openWeekRec = false
                                 openedSportRec = rec
-                                route = "recdetail"
+                                navTo("recdetail")
                             },
-                            onOpenMap = { mapFrom = "sport"; route = "mapworkout" },
+                            onOpenMap = { mapFrom = "sport"; navTo("mapworkout") },
                         )
-                        "device" -> DeviceScreen(app, onGo = { route = it })
+                        "device" -> DeviceScreen(app, onGo = { r -> navTo(r) })
                         "raise" -> RaiseScreen(onBack = { route = "device" })
                         "alarms" -> AlarmsScreen(app, onBack = { route = "device" })
                         "sedentary" -> SedentaryScreen(app, onBack = { route = "device" })
                         "reminders" -> DrinkMedicineScreen(app, onBack = { route = "device" })
-                        "me" -> MeScreen(app, onGo = { route = it })
+                        "me" -> MeScreen(app, onGo = { r -> navTo(r) })
                         "notify" -> NotifyScreen(onBack = { route = "me" })
                         "healthset" -> HealthSetScreen(onBack = { route = "me" })
                         "run" -> RunScreen(
@@ -359,7 +384,7 @@ fun RootNav(app: SmartwatchApp) {
                                 // Finished phone run → real Records list, not fake demo.
                                 openWeekRec = false
                                 openedSportRec = null
-                                route = "recdetail"
+                                navTo("recdetail")
                             },
                             onBack = { route = "sport" },
                         )
@@ -383,8 +408,8 @@ fun RootNav(app: SmartwatchApp) {
                         else -> HomeScreen(
                             app,
                             empty = false,
-                            onGo = { route = it },
-                            onOpenMap = { mapFrom = "home"; route = "mapworkout" },
+                            onGo = homeGo,
+                            onOpenMap = { mapFrom = "home"; navTo("mapworkout") },
                         )
                     }
                 }
@@ -395,7 +420,7 @@ fun RootNav(app: SmartwatchApp) {
                             "home-empty" -> "home"
                             else -> route
                         },
-                        onGo = { r -> route = r },
+                        onGo = { r -> navTo(r) },
                     )
                 }
             }
