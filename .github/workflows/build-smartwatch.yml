@@ -62,6 +62,9 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Signing report (diagnostics)
+        run: gradle :app:signingReport --stacktrace
+
       - name: Unit tests
         run: gradle :app:testDebugUnitTest --stacktrace
 
