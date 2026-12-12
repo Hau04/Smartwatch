@@ -117,6 +117,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartwatch.app.SmartwatchApp
+import com.smartwatch.app.data.Dev2Cfg
 import com.smartwatch.app.ble.GpsTrack
 import com.smartwatch.app.ble.LinkState
 import com.smartwatch.app.ble.Packets
@@ -359,6 +360,7 @@ fun RootNav(app: SmartwatchApp) {
                         "alarms" -> AlarmsScreen(app, onBack = { route = "device" })
                         "sedentary" -> SedentaryScreen(app, onBack = { route = "device" })
                         "reminders" -> DrinkMedicineScreen(app, onBack = { route = "device" })
+                        "dnd" -> DndScreen(app, onBack = { route = "device" })
                         "me" -> MeScreen(app, onGo = { r -> navTo(r) })
                         "notify" -> NotifyScreen(onBack = { route = "me" })
                         "healthset" -> HealthSetScreen(onBack = { route = "me" })
@@ -2585,16 +2587,7 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
             RowItem("⏰", AccentOrange, "Alarms", onClick = { onGo("alarms") })
             RowItem("🪑", AccentBlue, "Sedentary reminder", onClick = { onGo("sedentary") })
             RowItem("💧", Color(0xFF22D3EE), "Drink-water & medicine", onClick = { onGo("reminders") })
-            RowItem("🌙", AccentViolet, "Do Not Disturb", onClick = {
-                app.keepFit.sendAsync(
-                    Packets.raiseWake(
-                        lift = true, vibrate = true, dnd = true,
-                        dndStartH = 23, dndStartM = 0, dndEndH = 7, dndEndM = 0,
-                        callNotMuted = false, shortVib = true, wearMode = 2, lightDegree = 3,
-                    ),
-                )
-                Toast.makeText(context, "DND 23:00–07:00 → watch", Toast.LENGTH_SHORT).show()
-            })
+            RowItem("🌙", AccentViolet, "Do Not Disturb", onClick = { onGo("dnd") })
             RowItem("🔔", Color(0xFFFF2D55), "App notifications", onClick = { onGo("notify") })
         }
 
@@ -2650,13 +2643,112 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
     }
 }
 
+/**
+ * Read-modify-write the shared device-info2 (0x1B) state and push it.
+ * JYouPro setDeviceInfo2 carries EVERY field in one packet — sending a
+ * partial set (as each screen used to) silently resets the others, e.g.
+ * changing the light degree used to switch DND back off.
+ */
+private fun pushDev2(app: SmartwatchApp, mutate: (Dev2Cfg) -> Dev2Cfg) {
+    val cfg = mutate(app.settings.getDev2())
+    app.settings.setDev2(cfg)
+    app.keepFit.sendAsync(
+        Packets.raiseWake(
+            lift = cfg.b1,
+            vibrate = cfg.b2,
+            dnd = cfg.dnd,
+            dndStartH = cfg.dsh,
+            dndStartM = cfg.dsm,
+            dndEndH = cfg.deh,
+            dndEndM = cfg.dem,
+            callNotMuted = cfg.b10,
+            shortVib = cfg.b11,
+            wearMode = cfg.wearMode,
+            lightDegree = cfg.lightLevel,
+        ),
+    )
+}
+
+// ───────────────────────── DO NOT DISTURB ─────────────────────────
+
+@Composable
+private fun DndScreen(app: SmartwatchApp, onBack: () -> Unit) {
+    var cfg by remember { mutableStateOf(app.settings.getDev2()) }
+
+    fun push(mutate: (Dev2Cfg) -> Dev2Cfg) {
+        pushDev2(app, mutate)
+        cfg = app.settings.getDev2()
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        AppHeader("Do Not Disturb", onBack = onBack)
+        ListCard {
+            RowItem("🌙", AccentViolet, "Do Not Disturb", end = {
+                AppSwitch(cfg.dnd) { v -> push { it.copy(dnd = v) } }
+            })
+        }
+        if (cfg.dnd) {
+            SectionTitle("Quiet hours")
+            ListCard {
+                Text(
+                    "Start",
+                    color = mutColor(), fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, top = 10.dp),
+                )
+                TimeStepper(
+                    hour = cfg.dsh,
+                    minute = cfg.dsm,
+                    onHour = { h -> push { it.copy(dsh = h) } },
+                    onMinute = { m -> push { it.copy(dsm = m) } },
+                )
+                Box(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+                        .height(1.dp).background(card2Color()),
+                )
+                Text(
+                    "End",
+                    color = mutColor(), fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, top = 10.dp),
+                )
+                TimeStepper(
+                    hour = cfg.deh,
+                    minute = cfg.dem,
+                    onHour = { h -> push { it.copy(deh = h) } },
+                    onMinute = { m -> push { it.copy(dem = m) } },
+                )
+            }
+            SectionTitle("During quiet hours")
+            ListCard {
+                RowItem("📳", AccentBlue, "Vibrate anyway", end = {
+                    AppSwitch(cfg.b2) { v -> push { it.copy(b2 = v) } }
+                })
+                RowItem("💡", AccentOrange, "Light up screen anyway", end = {
+                    AppSwitch(cfg.b1) { v -> push { it.copy(b1 = v) } }
+                })
+            }
+            Text(
+                "While quiet hours are on the watch stays silent: message pushes " +
+                    "from the phone are held back (no vibrate, no screen light), and " +
+                    "the watch holds its own alerts — drink-water, medicine and " +
+                    "sedentary reminders, alarms — until the window ends.",
+                color = mutColor(),
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
 // ───────────────────────── RAISE ─────────────────────────
 
 @Composable
 private fun RaiseScreen(onBack: () -> Unit) {
     val appCtx = LocalContext.current.applicationContext as SmartwatchApp
-    var lift by remember { mutableStateOf(true) }
-    var sens by remember { mutableIntStateOf(4) }
+    val startCfg = appCtx.settings.getDev2()
+    var lift by remember { mutableStateOf(startCfg.b1) }
+    var sens by remember { mutableIntStateOf(startCfg.lightLevel) }
     val lights = listOf("5s", "10s", "15s", "30s")
     val persisted = appCtx.settings.screenLightTime
     var light by remember {
@@ -2672,7 +2764,7 @@ private fun RaiseScreen(onBack: () -> Unit) {
             RowItem("✋", Color(0xFF22D3EE), "Lift wrist to wake screen", end = {
                 AppSwitch(lift) { v ->
                     lift = v
-                    appCtx.keepFit.sendAsync(Packets.raiseWake(lift = v, vibrate = true))
+                    pushDev2(appCtx) { it.copy(b1 = v) }
                 }
             })
         }
@@ -2700,12 +2792,7 @@ private fun RaiseScreen(onBack: () -> Unit) {
                             .background(if (on) AccentAmber else card2Color())
                             .clickable {
                             sens = n
-                            appCtx.keepFit.sendAsync(
-                                Packets.raiseWake(
-                                    lift = true, vibrate = true, dnd = false,
-                                    lightDegree = n,
-                                ),
-                            )
+                            pushDev2(appCtx) { it.copy(lightLevel = n) }
                         }
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center,
@@ -2978,7 +3065,8 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             ActChip("Add alarm") {
-                if (alarms.size < 8) {
+                // Watch firmware holds slots 0..4 only — never grow past 5
+                if (alarms.size < 5) {
                     val nextId = (alarms.maxOfOrNull { it.id } ?: 0) + 1
                     alarms = alarms + AlarmCfg(nextId, true, 8, 0, "Alarm $nextId")
                     persist()
@@ -2986,10 +3074,27 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
             }
             SyncChip(if (synced) "Synced ✓" else "Sync to watch") {
                 scope.launch {
-                    // Pace multi-packet 0x0D+0x1C so the watch can absorb each write
-                    alarms.forEach { a ->
+                    // Wait for the link first — syncing right after opening the
+                    // app races the reconnect and send() silently no-ops.
+                    var waited = 0
+                    while (app.keepFit.state.value != LinkState.READY && waited < 12_000) {
+                        kotlinx.coroutines.delay(250)
+                        waited += 250
+                    }
+                    if (app.keepFit.state.value != LinkState.READY) {
+                        Toast.makeText(
+                            context,
+                            "Watch not connected — reconnect first",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        return@launch
+                    }
+                    // Pace multi-packet 0x0D+0x1C so the watch can absorb each write.
+                    // Wire id = slot index 0..4 (vendor JYouPro uses those slots;
+                    // our stored ids are UI keys and can exceed the range).
+                    alarms.forEachIndexed { idx, a ->
                         Packets.alarm(
-                            id = a.id,
+                            id = idx.coerceIn(0, 4),
                             hour = a.hour,
                             minute = a.minute,
                             single = true,
@@ -3006,7 +3111,7 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
                     synced = false
                     Toast.makeText(
                         context,
-                        "${alarms.count { it.enable }} alarm(s) → watch",
+                        "${alarms.count { it.enable }} alarm(s) sent ✓",
                         Toast.LENGTH_SHORT,
                     ).show()
                 }

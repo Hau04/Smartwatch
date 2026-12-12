@@ -96,4 +96,67 @@ class SettingsRepo(context: Context) {
     fun setRemindersJson(v: String) {
         prefs.edit().putString("reminders_json", v).apply()
     }
+
+    // Device-info2 (0x1B) shared state — ONE source of truth so the DND,
+    // raise-to-wake and light-degree screens never clobber each other's fields
+    // (JYouPro setDeviceInfo2 carries the whole payload in a single packet).
+    fun getDev2(): Dev2Cfg {
+        val raw = prefs.getString("dev2_json", null) ?: return Dev2Cfg()
+        return try {
+            val o = org.json.JSONObject(raw)
+            Dev2Cfg(
+                b1 = o.optBoolean("b1", true),
+                b2 = o.optBoolean("b2", true),
+                dnd = o.optBoolean("dnd", false),
+                dsh = o.optInt("dsh", 23),
+                dsm = o.optInt("dsm", 0),
+                deh = o.optInt("deh", 7),
+                dem = o.optInt("dem", 0),
+                b10 = o.optBoolean("b10", true),
+                b11 = o.optBoolean("b11", false),
+                wearMode = o.optInt("wear", 0),
+                lightLevel = o.optInt("light", 4),
+            )
+        } catch (_: Exception) {
+            Dev2Cfg()
+        }
+    }
+
+    fun setDev2(v: Dev2Cfg) {
+        prefs.edit().putString(
+            "dev2_json",
+            org.json.JSONObject().apply {
+                put("b1", v.b1)
+                put("b2", v.b2)
+                put("dnd", v.dnd)
+                put("dsh", v.dsh)
+                put("dsm", v.dsm)
+                put("deh", v.deh)
+                put("dem", v.dem)
+                put("b10", v.b10)
+                put("b11", v.b11)
+                put("wear", v.wearMode)
+                put("light", v.lightLevel)
+            }.toString(),
+        ).apply()
+    }
 }
+
+/**
+ * Parsed device-info2 (0x1B) payload — byte map from JYouPro setDeviceInfo2:
+ * b1 = screen light, b2 = vibrate, dnd + window, b10 = call alert (raw byte),
+ * b11 = short vibrate, wearMode, lightLevel 1..5 → 20/40/60/80/100 %.
+ */
+data class Dev2Cfg(
+    val b1: Boolean = true,
+    val b2: Boolean = true,
+    val dnd: Boolean = false,
+    val dsh: Int = 23,
+    val dsm: Int = 0,
+    val deh: Int = 7,
+    val dem: Int = 0,
+    val b10: Boolean = true,
+    val b11: Boolean = false,
+    val wearMode: Int = 0,
+    val lightLevel: Int = 4,
+)

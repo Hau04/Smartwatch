@@ -69,6 +69,18 @@ class WatchNotifyListener : NotificationListenerService() {
             return
         }
 
+        // Do Not Disturb — quiet hours hold message pushes back (the VoIP
+        // call alert above still passes, matching the watch's separate call flag)
+        val dev2 = app.settings.getDev2()
+        if (dev2.dnd) {
+            val cal = java.util.Calendar.getInstance()
+            val cur = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+            val s = dev2.dsh * 60 + dev2.dsm
+            val e = dev2.deh * 60 + dev2.dem
+            val quiet = if (s <= e) cur in s until e else cur >= s || cur < e
+            if (quiet) return
+        }
+
         val mapped = NotifyMapper.map(pkg, title, text, category)
         val key = "$pkg|${mapped.user}|${mapped.text}"
         val now = System.currentTimeMillis()
