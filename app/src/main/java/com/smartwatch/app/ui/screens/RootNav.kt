@@ -9,6 +9,21 @@ import android.content.pm.PackageManager
 import android.Manifest
 import android.graphics.Color as AndroidColor
 import android.widget.Toast
+import android.content.Context
+import android.content.Intent
+import android.location.LocationListener
+import android.location.LocationManager
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.view.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import org.osmdroid.config.Configuration as OsmdroidConf
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Polyline
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -219,6 +234,7 @@ private fun isNotificationListenerOn(context: android.content.Context): Boolean 
 fun RootNav(app: SmartwatchApp) {
     val permsDone by app.settings.permsDone.collectAsState()
     var route by remember { mutableStateOf("home") }
+    var mapFrom by remember { mutableStateOf("home") } // map workout back-target
     var openedSportRec by remember { mutableStateOf<Triple<Long, Int, Int>?>(null) }
     var openWeekRec by remember { mutableStateOf(false) }
     val themeMode by app.settings.themeMode.collectAsState()
@@ -272,6 +288,7 @@ fun RootNav(app: SmartwatchApp) {
                             app,
                             empty = route == "home-empty",
                             onGo = { route = it },
+                            onOpenMap = { mapFrom = "home"; route = "mapworkout" },
                         )
                         "add" -> AddDeviceScreen(
                             app,
@@ -300,6 +317,7 @@ fun RootNav(app: SmartwatchApp) {
                                 openedSportRec = rec
                                 route = "recdetail"
                             },
+                            onOpenMap = { mapFrom = "sport"; route = "mapworkout" },
                         )
                         "device" -> DeviceScreen(app, onGo = { route = it })
                         "raise" -> RaiseScreen(onBack = { route = "device" })
@@ -341,6 +359,10 @@ fun RootNav(app: SmartwatchApp) {
                             elapsed = runElapsed,
                             avg = runAvg,
                             onBack = { route = "sport" },
+                        )
+                        "mapworkout" -> MapWorkoutScreen(
+                            app = app,
+                            onBack = { route = mapFrom },
                         )
                         "recdetail" -> RecDetailScreen(
                             app = app,
@@ -1293,14 +1315,14 @@ private fun WatchStatBox(icon: @Composable () -> Unit, v: String, l: String, tin
  * (1=WALKING verified: this watch streamed type=1 for a walk).
  */
 @Composable
-private fun WorkoutLiveBanner(app: SmartwatchApp) {
+private fun WorkoutLiveBanner(app: SmartwatchApp, onOpenMap: () -> Unit) {
     val sl = app.keepFit.sportLive.collectAsState().value
     if (sl == null || sl.ended || System.currentTimeMillis() - sl.lastAt > 12_000L) return
     val (wName, wEmoji) = sportLabel(sl.type)
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = AccentAmber.copy(alpha = 0.12f)),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).clickable { onOpenMap() },
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1321,14 +1343,261 @@ private fun WorkoutLiveBanner(app: SmartwatchApp) {
                     color = mutColor(),
                 )
             }
-            Box(Modifier.size(10.dp).background(AccentAmber, CircleShape))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).background(AccentAmber, CircleShape))
+                Spacer(Modifier.width(6.dp))
+                Text("›", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = AccentAmber)
+            }
         }
     }
     Spacer(Modifier.height(10.dp))
 }
 
+/**
+ * Live workout map — opened by tapping the workout banner. Gates on location
+ * (runtime permission + phone location services): if either is off, a popup
+ * offers a jump straight to the phone's Location settings page. Records a GPS
+ * track (≥2 m apart, ≥2 s apart) and draws it as an amber OSM polyline; stats
+ * come from the watch's live 0x29 stream. Track is screen-scoped for now —
+ * stitching it onto the pulled sport record is the next stage.
+ */
 @Composable
-private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Unit) {
+private fun MapWorkoutScreen(app: SmartwatchApp, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val lm = remember {
+        context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager
+    }
+    fun locReady(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED &&
+            (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+
+    var locationOk by remember { mutableStateOf(locReady()) }
+    var showGate by remember { mutableStateOf(false) }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        locationOk = locReady()
+        showGate = !locationOk
+    }
+    // Re-check on return from the system permission dialog / phone Settings.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                locationOk = locReady()
+                if (locationOk) showGate = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(Unit) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            permLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        } else if (!locationOk) {
+            showGate = true // permission fine, but phone location services off
+        }
+    }
+
+    var track by remember { mutableStateOf<List<GeoPoint>>(emptyList()) }
+    var distM by remember { mutableStateOf(0f) }
+    DisposableEffect(locationOk) {
+        val listener = LocationListener { loc ->
+            val gp = GeoPoint(loc.latitude, loc.longitude)
+            val last = track.lastOrNull()
+            if (last == null) {
+                track = listOf(gp)
+            } else {
+                val gap = FloatArray(1)
+                android.location.Location.distanceBetween(
+                    last.latitude, last.longitude, gp.latitude, gp.longitude, gap,
+                )
+                if (gap[0] >= 2f) {
+                    track = track + gp
+                    distM += gap[0]
+                }
+            }
+        }
+        if (locationOk) {
+            try {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 2f, listener)
+            } catch (_: SecurityException) {
+            }
+        }
+        onDispose {
+            try {
+                lm.removeUpdates(listener)
+            } catch (_: SecurityException) {
+            }
+        }
+    }
+
+    val poly = remember {
+        Polyline().apply {
+            outlinePaint.strokeWidth = 14f
+            outlinePaint.color = AndroidColor.parseColor("#F5C518")
+        }
+    }
+    val mapView = remember {
+        OsmdroidConf.load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
+        OsmdroidConf.userAgentValue = "SmartwatchApp"
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            controller.setZoom(17.5)
+            overlays.add(poly)
+        }
+    }
+    LaunchedEffect(track) {
+        poly.setPoints(track)
+        if (track.isNotEmpty()) mapView.controller.setCenter(track.last())
+        mapView.invalidate()
+    }
+
+    val sl = app.keepFit.sportLive.collectAsState().value
+    val live = sl != null && !sl.ended
+    val (wName, wEmoji) = sportLabel(sl?.type ?: 1)
+
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(card2Color())
+                        .clickable { onBack() },
+                    contentAlignment = Alignment.Center,
+                ) { Text("‹", fontSize = 22.sp, color = txtColor()) }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (live) "$wEmoji $wName workout" else "Workout map",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = txtColor(),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (live) {
+                            Box(Modifier.size(8.dp).background(AccentAmber, CircleShape))
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            if (live) "Live from watch" else "Watch stream idle",
+                            fontSize = 12.sp,
+                            color = mutColor(),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MapStat("👣", "${sl?.steps ?: 0} steps")
+                MapStat("🔥", "${sl?.kcal ?: 0} kcal")
+                MapStat("📍", "%.2f km".format(distM / 1000f))
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor()),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(14.dp),
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🗺 ", fontSize = 14.sp)
+                    Text(
+                        "GPS track",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        color = txtColor(),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        if (track.isEmpty()) "waiting for signal…" else "${track.size} points",
+                        fontSize = 12.sp,
+                        color = mutColor(),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "%.2f km".format(distM / 1000f),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = txtColor(),
+                )
+                Text(
+                    "Route draws live while location is on.",
+                    fontSize = 11.5.sp,
+                    color = mutColor(),
+                )
+            }
+        }
+    }
+
+    if (showGate) {
+        AlertDialog(
+            onDismissRequest = { showGate = false },
+            containerColor = cardColor(),
+            title = {
+                Text(
+                    "Location is off",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = txtColor(),
+                )
+            },
+            text = {
+                Text(
+                    "The workout map needs location to draw your route. Turn it on in the phone's Location settings.",
+                    fontSize = 13.5.sp,
+                    color = mutColor(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showGate = false
+                    try {
+                        context.startActivity(Intent(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    } catch (_: Throwable) {
+                    }
+                }) {
+                    Text("Open settings", color = AccentAmber, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGate = false }) {
+                    Text("Cancel", color = mutColor())
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun MapStat(glyph: String, value: String) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(card2Color())
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(glyph, fontSize = 12.sp)
+        Spacer(Modifier.width(5.dp))
+        Text(value, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = txtColor())
+    }
+}
+
+@Composable
+private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Unit, onOpenMap: () -> Unit) {
     val state by app.keepFit.state.collectAsState()
     val batt by app.keepFit.battery.collectAsState()
     val addr by app.settings.watchAddr.collectAsState()
@@ -1387,7 +1656,7 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
             ) { Text("＋", fontSize = 18.sp, color = txtColor()) }
         }
 
-        WorkoutLiveBanner(app)
+        WorkoutLiveBanner(app, onOpenMap)
 
         SectionTitle("My Device")
         Card(
@@ -1721,6 +1990,7 @@ private fun SportScreen(
     onOpenSport: (SportMode) -> Unit,
     onOpenWeekRec: () -> Unit,
     onOpenSportRec: (Triple<Long, Int, Int>) -> Unit,
+    onOpenMap: () -> Unit,
 ) {
     val stepsWeek = app.keepFit.stepsWeek.collectAsState().value
     val stepsToday = app.keepFit.stepsToday.collectAsState().value
@@ -1732,7 +2002,7 @@ private fun SportScreen(
     ) {
         AppHeader("Sport", end = "🎯")
 
-        WorkoutLiveBanner(app)
+        WorkoutLiveBanner(app, onOpenMap)
 
         Card(
             shape = RoundedCornerShape(16.dp),
@@ -1819,6 +2089,7 @@ private fun SportScreen(
         val sportHist = app.keepFit.sportHistory.collectAsState().value
         var recPeriod by remember { mutableStateOf(0) } // 0=week, 1=month, 2=year
         val rangePulling = app.keepFit.sportRangePulling.collectAsState().value
+        var pendingDelete by remember { mutableStateOf<SportSession?>(null) }
         LaunchedEffect(recPeriod) {
             val target = when (recPeriod) { 1 -> 30; 2 -> 366; else -> 7 }
             app.keepFit.ensureSportRange(target)
@@ -1929,7 +2200,7 @@ private fun SportScreen(
                                 Box(
                                     Modifier
                                         .clip(CircleShape)
-                                        .clickable { app.keepFit.deleteSportSession(s.startTs, s.endTs, s.type) }
+                                        .clickable { pendingDelete = s }
                                         .padding(6.dp),
                                     contentAlignment = Alignment.Center,
                                 ) { Text("🗑", fontSize = 14.sp) }
@@ -1992,6 +2263,44 @@ private fun SportScreen(
         Spacer(Modifier.height(12.dp))
 
         Spacer(Modifier.height(24.dp))
+    }
+
+    pendingDelete?.let { s ->
+        val (dName, _) = sportLabel(s.type)
+        val dTime = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
+            .format(java.util.Date(s.startTs * 1000))
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            containerColor = cardColor(),
+            title = {
+                Text(
+                    "Delete this record?",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = txtColor(),
+                )
+            },
+            text = {
+                Text(
+                    "$dName · $dTime\nThis can't be undone.",
+                    fontSize = 13.5.sp,
+                    color = mutColor(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    app.keepFit.deleteSportSession(s.startTs, s.endTs, s.type)
+                    pendingDelete = null
+                }) {
+                    Text("Delete", color = Color(0xFFEF4444), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text("Cancel", color = mutColor())
+                }
+            },
+        )
     }
 }
 
