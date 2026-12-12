@@ -50,6 +50,9 @@ data class SportLive(
  * Direct KeepFit GATT link: handshake with 0x48, pong 0x3a pings,
  * expose RX packets as a flow. No vendor SDK.
  */
+/** One GPS track captured by the map workout screen: epoch-ms bounds + flat [lat, lng, lat, lng …]. */
+data class GpsTrack(val t0: Long, val t1: Long, val pts: List<Double>)
+
 class KeepFitClient(private val context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -735,6 +738,44 @@ class KeepFitClient(private val context: Context) {
             .apply()
         _sportHistory.value = _sportHistory.value.filter { it.first !in deletedSportTs }
         log("sport: deleted session $startTs..$endTs type=$type (${doomed.size} rows)")
+    }
+
+    // ── Saved GPS tracks (map workout screen → record detail route) ──────
+    fun saveTrack(t0: Long, t1: Long, pts: List<Double>) {
+        if (pts.size < 4) return
+        try {
+            val capped = if (pts.size > 3000) pts.takeLast(3000) else pts
+            val arr = org.json.JSONArray(sportPrefs.getString("gps_tracks", "[]"))
+            arr.put(
+                org.json.JSONObject()
+                    .put("t0", t0)
+                    .put("t1", t1)
+                    .put("pts", org.json.JSONArray(capped)),
+            )
+            while (arr.length() > 8) arr.remove(0)
+            sportPrefs.edit().putString("gps_tracks", arr.toString()).apply()
+            log("gps: saved track $t0..$t1 (${capped.size / 2} pts)")
+        } catch (t: Throwable) {
+            log("gps save err: $t")
+        }
+    }
+
+    /** Tracks whose time range overlaps the session window (+2 min slack), oldest first. */
+    fun tracksFor(startSec: Long, endSec: Long): List<GpsTrack> {
+        return try {
+            val arr = org.json.JSONArray(sportPrefs.getString("gps_tracks", "[]"))
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.getJSONObject(i)
+                val t0 = o.getLong("t0")
+                val t1 = o.getLong("t1")
+                if (t0 / 1000 <= endSec + 120 && t1 / 1000 >= startSec - 120) {
+                    val p = o.getJSONArray("pts")
+                    GpsTrack(t0, t1, (0 until p.length()).map { p.getDouble(it) })
+                } else null
+            }.sortedBy { it.t0 }
+        } catch (_: Throwable) {
+            emptyList()
+        }
     }
 
     /**

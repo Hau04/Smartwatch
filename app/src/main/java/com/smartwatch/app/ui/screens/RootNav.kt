@@ -114,8 +114,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartwatch.app.SmartwatchApp
+import com.smartwatch.app.ble.GpsTrack
 import com.smartwatch.app.ble.LinkState
 import com.smartwatch.app.ble.Packets
+import org.osmdroid.views.overlay.Marker
 import com.smartwatch.app.ui.theme.AccentAmber
 import com.smartwatch.app.ui.theme.AccentBlue
 import com.smartwatch.app.ui.theme.AccentGreen
@@ -598,6 +600,120 @@ private fun fmtDuration(sec: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
 }
 
+/** Small white dot with amber ring — map START marker. */
+private fun startDotIcon(): android.graphics.drawable.Drawable {
+    val bmp = android.graphics.Bitmap.createBitmap(44, 44, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+    }
+    val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFF5C518.toInt()
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 6f
+    }
+    c.drawCircle(22f, 22f, 15f, fill)
+    c.drawCircle(22f, 22f, 15f, ring)
+    return android.graphics.drawable.BitmapDrawable(android.content.res.Resources.getSystem(), bmp)
+}
+
+/** 📍 on a white disc — map FINISH marker. */
+private fun finishPinIcon(): android.graphics.drawable.Drawable {
+    val bmp = android.graphics.Bitmap.createBitmap(72, 72, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val disc = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+    }
+    val emoji = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 40f
+        textAlign = android.graphics.Paint.Align.CENTER
+    }
+    c.drawCircle(36f, 36f, 30f, disc)
+    c.drawText("📍", 36f, 36f + 14f, emoji)
+    return android.graphics.drawable.BitmapDrawable(android.content.res.Resources.getSystem(), bmp)
+}
+
+private fun GpsTrack.geoPoints(): List<GeoPoint> =
+    (0 until pts.size / 2).map { i -> GeoPoint(pts[i * 2], pts[i * 2 + 1]) }
+
+/**
+ * Route card for a finished session (record detail): amber path line per
+ * captured segment, white dot = start, 📍 = finish. Only shown when the
+ * workout has GPS tracks saved by the map workout screen.
+ */
+@Composable
+private fun RecMapCard(tracks: List<GpsTrack>) {
+    val allPts = tracks.flatMap { it.geoPoints() }
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = cardColor()),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🗺 ", fontSize = 14.sp)
+                Text("Route", fontWeight = FontWeight.SemiBold, color = txtColor(), modifier = Modifier.weight(1f))
+                Text("${allPts.size} GPS points", fontSize = 12.sp, color = mutColor())
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(240.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            ) {
+                AndroidView(
+                    factory = { ctx ->
+                        org.osmdroid.views.MapView(ctx).apply {
+                            OsmdroidConf.getInstance().load(ctx, ctx.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
+                            OsmdroidConf.getInstance().userAgentValue = "SmartwatchApp"
+                            setTileSource(TileSourceFactory.MAPNIK)
+                            setMultiTouchControls(true)
+                            overlays.add(
+                                Polyline().apply {
+                                    outlinePaint.strokeWidth = 12f
+                                    outlinePaint.color = AndroidColor.parseColor("#F5C518")
+                                    setPoints(tracks.flatMap { it.geoPoints() })
+                                },
+                            )
+                            allPts.firstOrNull()?.let { p ->
+                                overlays.add(
+                                    Marker().apply {
+                                        position = p
+                                        setIcon(startDotIcon())
+                                        setAnchor(0.5f, 0.5f)
+                                        title = "Start"
+                                    },
+                                )
+                            }
+                            allPts.lastOrNull()?.let { p ->
+                                overlays.add(
+                                    Marker().apply {
+                                        position = p
+                                        setIcon(finishPinIcon())
+                                        setAnchor(0.5f, 0.85f)
+                                        title = "Finish"
+                                    },
+                                )
+                            }
+                            if (allPts.isNotEmpty()) {
+                                zoomToBoundingBox(org.osmdroid.util.BoundingBox.fromGeoPoints(allPts), false)
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "● start · 📍 finish — recorded live from the phone's GPS while the workout map was open.",
+                fontSize = 11.5.sp,
+                color = mutColor(),
+            )
+        }
+    }
+}
+
 @Composable
 private fun RecDetailScreen(
     app: SmartwatchApp,
@@ -723,6 +839,14 @@ private fun RecDetailScreen(
                     HeroStat(if (s.steps > 0) "%,d".format(s.steps) else "—", "steps")
                 }
             }
+        }
+
+        val mapTracks = remember(s.startTs, s.endTs) {
+            app.keepFit.tracksFor(s.startTs, s.endTs)
+        }
+        if (mapTracks.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            RecMapCard(mapTracks)
         }
 
         Spacer(Modifier.height(12.dp))
@@ -1406,21 +1530,21 @@ private fun MapWorkoutScreen(app: SmartwatchApp, onBack: () -> Unit) {
         }
     }
 
-    var track by remember { mutableStateOf<List<GeoPoint>>(emptyList()) }
+    var track by remember { mutableStateOf<List<Pair<GeoPoint, Long>>>(emptyList()) }
     var distM by remember { mutableStateOf(0f) }
     DisposableEffect(locationOk) {
         val listener = LocationListener { loc ->
             val gp = GeoPoint(loc.latitude, loc.longitude)
             val last = track.lastOrNull()
             if (last == null) {
-                track = listOf(gp)
+                track = listOf(gp to System.currentTimeMillis())
             } else {
                 val gap = FloatArray(1)
                 android.location.Location.distanceBetween(
-                    last.latitude, last.longitude, gp.latitude, gp.longitude, gap,
+                    last.first.latitude, last.first.longitude, gp.latitude, gp.longitude, gap,
                 )
                 if (gap[0] >= 2f) {
-                    track = track + gp
+                    track = track + (gp to System.currentTimeMillis())
                     distM += gap[0]
                 }
             }
@@ -1456,9 +1580,21 @@ private fun MapWorkoutScreen(app: SmartwatchApp, onBack: () -> Unit) {
         }
     }
     LaunchedEffect(track) {
-        poly.setPoints(track)
-        if (track.isNotEmpty()) mapView.controller.setCenter(track.last())
+        poly.setPoints(track.map { it.first })
+        if (track.isNotEmpty()) mapView.controller.setCenter(track.last().first)
         mapView.invalidate()
+    }
+    // Persist the segment when the screen is left (record detail reads it later).
+    DisposableEffect(Unit) {
+        onDispose {
+            if (track.size >= 2) {
+                app.keepFit.saveTrack(
+                    track.first().second,
+                    track.last().second,
+                    track.flatMap { listOf(it.first.latitude, it.first.longitude) },
+                )
+            }
+        }
     }
 
     val sl = app.keepFit.sportLive.collectAsState().value
@@ -2187,7 +2323,12 @@ private fun SportScreen(
                                 ) { Text(sEmoji, fontSize = 16.sp) }
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(sName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = txtColor())
+                                    Text(
+                                        sName + (if (app.keepFit.tracksFor(s.startTs, s.endTs).isNotEmpty()) " 🗺" else ""),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = txtColor(),
+                                    )
                                     Text(
                                         "$t · ${fmtDuration(s.durationSec)}" +
                                             (s.avgHr?.let { " · $it bpm" } ?: ""),
