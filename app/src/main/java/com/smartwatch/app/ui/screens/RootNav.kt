@@ -2861,6 +2861,8 @@ private data class AlarmCfg(
     val hour: Int,
     val minute: Int,
     val label: String,
+    /** Sun..Sat repeat mask — index0 = Sunday, mirrors wire bytes 5..11. */
+    val days: List<Boolean> = List(7) { true },
 )
 
 /** ± time stepper used by alarms / windows. */
@@ -2957,6 +2959,9 @@ private fun loadAlarms(json: String): List<AlarmCfg> {
                         hour = o.getInt("h").coerceIn(0, 23),
                         minute = o.getInt("m").coerceIn(0, 59),
                         label = o.optString("label", ""),
+                        days = o.optJSONArray("days")?.let { arr ->
+                            (0 until 7).map { i -> arr.optBoolean(i, true) }
+                        } ?: List(7) { true },
                     ),
                 )
             }
@@ -2976,6 +2981,13 @@ private fun saveAlarms(list: List<AlarmCfg>): String {
                 put("h", a.hour)
                 put("m", a.minute)
                 put("label", a.label)
+                put(
+                    "days",
+                    org.json.JSONArray().apply {
+                        val d = if (a.days.size == 7) a.days else List(7) { true }
+                        d.forEach { put(it) }
+                    },
+                )
             },
         )
     }
@@ -2996,7 +3008,7 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         AppHeader("Alarms", onBack = onBack)
         Text(
-            "Set times, then Sync — pushes 0x0D + label 0x1C to the watch",
+            "Set time + days, then Sync — alarms fire on the watch but never appear in its list",
             color = mutColor(), fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
         )
@@ -3051,6 +3063,42 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
                         persist()
                     },
                 )
+                // Day chooser — same idea as the watch's own alarm editor
+                // (time → days). Wire bytes 5..11 = Sun..Sat.
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val dayLabels = listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")
+                    val curDays = if (a.days.size == 7) a.days else List(7) { true }
+                    for (d in 0..6) {
+                        val on = curDays[d]
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (on) AccentAmber else card2Color())
+                                .clickable {
+                                    alarms = alarms.toMutableList().also { list ->
+                                        val cd = if (list[idx].days.size == 7) list[idx].days else List(7) { true }
+                                        list[idx] = list[idx].copy(
+                                            days = cd.toMutableList().also { it[d] = !it[d] },
+                                        )
+                                    }
+                                    persist()
+                                }
+                                .padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                dayLabels[d],
+                                fontSize = 11.sp,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (on) Color(0xFF16161A) else txtColor(),
+                            )
+                        }
+                    }
+                }
                 if (idx < alarms.lastIndex) {
                     Box(
                         Modifier.fillMaxWidth().padding(horizontal = 14.dp)
@@ -3089,27 +3137,38 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
                         ).show()
                         return@launch
                     }
-                    // Gadgetbridge/JYou alarm wire — the ONLY format this
-                    // watch has been proven to store (alarm visibly appeared
-                    // on-watch from Gadgetbridge). 10-byte checksum frame,
-                    // slot 0..2 = cmd 0x09/0x22/0x23, disabled = -1/-1.
-                    // The old 20-byte 0x0D JYouPro packet is echoed by the
-                    // firmware but never stored — replaced, not augmented.
-                    val jyou = alarms.take(3)
-                    jyou.forEachIndexed { idx, a ->
-                        app.keepFit.send(
-                            Packets.alarmJyou(idx, a.hour, a.minute, a.enable),
-                        )
-                        kotlinx.coroutines.delay(110)
+                    // Vendor JYouPro wire, live-captured byte-for-byte
+                    // (18:17 session): 0x0D slot packet
+                    // [id, en, hh, mm, Sun..Sat, single, 0…] + 0x1C label
+                    // chunks; echo = receipt. The watch fires phone-set
+                    // alarms from a hidden bank — its list UI never shows
+                    // them (JYouPro behaves the same). single=1 when exactly
+                    // one day is selected, matching both vendor saves.
+                    alarms.take(5).forEachIndexed { idx, a ->
+                        val src = if (a.days.size == 7) a.days else List(7) { true }
+                        val days = if (src.any { it }) src else List(7) { true }
+                        Packets.alarm(
+                            id = idx,
+                            hour = a.hour,
+                            minute = a.minute,
+                            single = days.count { it } == 1,
+                            enable = a.enable,
+                            days = BooleanArray(7) { days[it] },
+                            label = a.label,
+                        ).forEach { pkt ->
+                            app.keepFit.send(pkt)
+                            kotlinx.coroutines.delay(70)
+                        }
+                        kotlinx.coroutines.delay(40)
                     }
                     synced = true
                     kotlinx.coroutines.delay(2000)
                     synced = false
                     Toast.makeText(
                         context,
-                        "${jyou.count { it.enable }} alarm(s) sent ✓" +
-                            if (alarms.size > 3) " (max 3)" else "",
-                        Toast.LENGTH_SHORT,
+                        "${alarms.count { it.enable }} alarm(s) sent ✓ — they fire on " +
+                            "schedule but the watch list won't show them",
+                        Toast.LENGTH_LONG,
                     ).show()
                 }
             }
