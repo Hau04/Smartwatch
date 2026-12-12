@@ -1122,6 +1122,11 @@ class KeepFitClient(private val context: Context) {
                 delay(4_000)
                 try {
                     if (!wantConnected) continue
+                    // Bluetooth off → idle instead of failing every 4 s;
+                    // resumes automatically when the adapter comes back.
+                    val btOn = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager)
+                        .adapter?.isEnabled == true
+                    if (!btOn) continue
                     when (_state.value) {
                         LinkState.DISCONNECTED -> {
                             val a = lastAddr ?: continue

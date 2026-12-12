@@ -21,5 +21,13 @@ class SmartwatchApp : Application() {
         // Cold-start resume: after a service/process restart the supervisor
         // reconnects to the saved watch without waiting for the UI.
         settings.watchAddr.value?.takeIf { it.isNotBlank() }?.let { keepFit.autoConnect(it) }
+        // BT gate: while this process lives, the keep-alive service follows
+        // the radio (stops on BT off, restarts on BT on — see BtStateReceiver).
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            BtStateReceiver(),
+            android.content.IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 }

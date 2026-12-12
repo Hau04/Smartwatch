@@ -51,6 +51,17 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
+        <!-- BT on/off gate for WatchService (also registered dynamically by
+             SmartwatchApp while the process lives; manifest copy is the
+             best-effort process wake when BT flips on). -->
+        <receiver
+            android:name=".BtStateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.bluetooth.adapter.action.STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Fully-qualified name: some OEM launchers/settings omit relative .camera.* services -->
         <service
             android:name="com.smartwatch.app.camera.CameraShutterService"
