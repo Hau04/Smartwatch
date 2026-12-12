@@ -128,6 +128,17 @@ class KeepFitClient(private val context: Context) {
         log("hrTest start tap")
     }
 
+    /**
+     * Start-grace window: the watch needs ~11 s of sensor warmup after hrLive(true)
+     * before its first 0x14 sample (measured on-device: tap → first sample ≈ +11 s,
+     * same as sw55). During this window the command ACKs (rx0x15 close-ack, bpm=0
+     * open/poke-acks) and the silent-watchdog must NOT drop the measuring flag —
+     * otherwise the Start button sits idle while the watch measures, the user
+     * re-taps, and every retap restarts the warmup, so a sample never lands.
+     */
+    private fun inHrStartGrace(): Boolean =
+        hrSessionStartAt > 0 && System.currentTimeMillis() - hrSessionStartAt < 14_000L
+
     /** UI tapped Stop: flip button now; hrTestStopCmds() delivers the watch commands. */
     fun hrTestStopped() {
         _hrMeasuring.value = false
@@ -471,19 +482,21 @@ class KeepFitClient(private val context: Context) {
                     val ts = leU32(p, 1).toLong() and 0xFFFFFFFFL
                     _hrHistory.value = (_hrHistory.value + (ts to bpm)).takeLast(500)
                 } else if (bpm == 0) {
-                    // Command ACKs of hrLive(true) also carry bpm=0 — clear only.
-                    // (A previous autoHr(false) here landed3 ms after the open-ack
-                    // and killed the fresh session: no samples → Start button dead
-                    // while the watch was measuring. The5s watchdog handles the
-                    // real "watch finished silently" case.)
-                    _hrMeasuring.value = false
-                    _hrBpm.value = null
+                    // bpm=0 also arrives on hrLive(true) command ACKs. Clear only
+                    // outside the start grace: during warmup an ack-clear leaves the
+                    // Start button idle while the watch measures (user re-taps →
+                    // warmup restarts → sample never lands). After grace the 5 s
+                    // watchdog covers the real "watch finished silently" case.
+                    if (!inHrStartGrace()) {
+                        _hrMeasuring.value = false
+                        _hrBpm.value = null
+                    }
                 }
             }
             p[0] == Packets.OP_HR_LIVE_OFF.toByte() -> {
-                // 0x15 close ack (ours or watch auto-close) — clear only; never
-                // autoHr-off here (the start sequence's own close-ack tripped it).
-                _hrMeasuring.value = false
+                // 0x15 close ack — clear only outside the start grace (the start
+                // sequence's own close-ack arrives ~55 ms after the tap).
+                if (!inHrStartGrace()) _hrMeasuring.value = false
             }
             // Watch→phone live workout stream (RE Task32: type@1, ts u32le@2-5,
             // steps u32le@6-9, kcal u32le@10-13, ~1 s while a sport is open).
@@ -823,7 +836,7 @@ class KeepFitClient(private val context: Context) {
                     if (_hrMeasuring.value) {
                         val anchor = if (lastHrSampleAt > hrSessionStartAt) lastHrSampleAt else hrSessionStartAt
                         val silent = System.currentTimeMillis() - anchor
-                        if (anchor > 0 && silent > 5_000) {
+                        if (anchor > 0 && silent > 5_000 && !inHrStartGrace()) {
                             log("hr watchdog: no sample ${silent / 1000}s -> clear measuring")
                             _hrMeasuring.value = false
                         }
