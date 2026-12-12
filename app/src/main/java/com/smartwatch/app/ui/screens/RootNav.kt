@@ -143,6 +143,14 @@ import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.key
+import androidx.compose.ui.unit.LocalDensity
 
 /** Dark palette follows Me → Settings → Theme (system|dark|light), not only system. */
 internal val LocalAppDark = compositionLocalOf { false }
@@ -2498,7 +2506,7 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
     val name by app.settings.watchName.collectAsState()
     var format24 by remember { mutableStateOf(true) }
     var antiLost by remember { mutableStateOf(true) }
-    var shakePhoto by remember { mutableStateOf(false) }
+    val shakePhoto by app.settings.shakePhoto.collectAsState()
     val context = LocalContext.current
 
     Column(
@@ -2561,9 +2569,7 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
 
         SectionTitle("Display & Wake")
         ListCard {
-            RowItem("✋", Color(0xFF22D3EE), "Raise to wake", onClick = { onGo("raise") })
-            RowItem("🔆", AccentBlue, "Screen light time", onClick = { onGo("raise") })
-            RowItem("👆", AccentViolet, "Touch sensitivity")
+            RowItem("✋", Color(0xFF22D3EE), "Lift to wake screen", onClick = { onGo("raise") })
             RowItem("🕐", AccentAmber, "12 / 24-hour format", end = {
                 AppSwitch(format24) { format24 = it }
             })
@@ -2602,7 +2608,7 @@ private fun DeviceScreen(app: SmartwatchApp, onGo: (String) -> Unit) {
             RowItem("🔋", AccentOrange, "Power saving")
             RowItem("📳", AccentBlue, "Shake to take photo", end = {
                 AppSwitch(shakePhoto) { v ->
-                    shakePhoto = v
+                    app.settings.setShakePhoto(v)
                     Toast.makeText(
                         context,
                         if (v) "Shake → open Camera · volume inject shoots" else "Shake to take photo off",
@@ -2749,17 +2755,9 @@ private fun RaiseScreen(onBack: () -> Unit) {
     val startCfg = appCtx.settings.getDev2()
     var lift by remember { mutableStateOf(startCfg.b1) }
     var sens by remember { mutableIntStateOf(startCfg.lightLevel) }
-    val lights = listOf("5s", "10s", "15s", "30s")
-    val persisted = appCtx.settings.screenLightTime
-    var light by remember {
-        mutableIntStateOf(
-            lights.indexOfFirst { it.removeSuffix("s").toIntOrNull() == persisted }
-                .takeIf { it >= 0 } ?: 1,
-        )
-    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        AppHeader("Raise to wake", onBack = onBack)
+        AppHeader("Lift to wake screen", onBack = onBack)
         ListCard {
             RowItem("✋", Color(0xFF22D3EE), "Lift wrist to wake screen", end = {
                 AppSwitch(lift) { v ->
@@ -2808,46 +2806,6 @@ private fun RaiseScreen(onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-        }
-        SectionTitle("Screen light time")
-        ListCard {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                lights.forEachIndexed { i, label ->
-                    val on = light == i
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (on) AccentAmber else card2Color())
-                            .clickable {
-                            light = i
-                            val secs = lights[i].removeSuffix("s").toIntOrNull() ?: 10
-                            appCtx.settings.setScreenLightTime(secs)
-                            appCtx.keepFit.sendAsync(Packets.screenLightTime(secs))
-                            android.widget.Toast.makeText(
-                                appCtx, "Screen light ${lights[i]} → watch",
-                                android.widget.Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            label,
-                            fontSize = 13.sp,
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (on) Color(0xFF16161A) else txtColor(),
-                        )
-                    }
-                }
-            }
-        }
-        SectionTitle("Touch sensitivity")
-        ListCard {
-            RowItem("👆", AccentViolet, "Standard")
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -3000,18 +2958,113 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
     val context = LocalContext.current
     var alarms by remember { mutableStateOf(loadAlarms(app.settings.getAlarmsJson())) }
     var synced by remember { mutableStateOf(false) }
+    // Vertical time wheel — hidden until "+" (new, target = -1) or a tapped time (edit).
+    var wheelTarget by remember { mutableStateOf<Int?>(null) }
+    var wheelHour by remember { mutableStateOf(8) }
+    var wheelMinute by remember { mutableStateOf(0) }
+    var pendingDelete by remember { mutableStateOf<Int?>(null) }
 
     fun persist() {
         app.settings.setAlarmsJson(saveAlarms(alarms))
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        AppHeader("Alarms", onBack = onBack)
-        Text(
-            "Set time + days, then Sync — alarms fire on the watch but never appear in its list",
-            color = mutColor(), fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).clickable { onBack() },
+                contentAlignment = Alignment.Center,
+            ) { Text("‹", fontSize = 22.sp, color = txtColor()) }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Alarms", fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                color = txtColor(), modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier.size(34.dp).shadow(3.dp, CircleShape, clip = true)
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(Color(0xFFFFD466), AccentAmber)))
+                    .clickable {
+                        if (alarms.size >= 5) {
+                            Toast.makeText(context, "Watch stores 5 alarms max", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val now = java.util.Calendar.getInstance()
+                            wheelHour = now.get(java.util.Calendar.HOUR_OF_DAY)
+                            wheelMinute = now.get(java.util.Calendar.MINUTE)
+                            wheelTarget = -1
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Text("+", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16161A)) }
+        }
+        // iOS-style vertical wheel — only visible while adding or editing
+        if (wheelTarget != null) {
+            key(wheelTarget) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = cardColor()),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.weight(1f)) {
+                                TimeWheel(count = 24, selected = wheelHour, onSelect = { wheelHour = it })
+                            }
+                            Text(":", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = txtColor())
+                            Box(Modifier.weight(1f)) {
+                                TimeWheel(count = 60, selected = wheelMinute, onSelect = { wheelMinute = it })
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                    .background(card2Color()).clickable { wheelTarget = null }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("Cancel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = txtColor()) }
+                            Box(
+                                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                    .background(AccentAmber).clickable {
+                                        if (wheelTarget == -1) {
+                                            if (alarms.size < 5) {
+                                                val nextId = (alarms.maxOfOrNull { it.id } ?: 0) + 1
+                                                alarms = alarms +
+                                                    AlarmCfg(nextId, true, wheelHour, wheelMinute, "Alarm $nextId")
+                                                persist()
+                                            }
+                                        } else {
+                                            val i = wheelTarget!!
+                                            alarms = alarms.toMutableList().also {
+                                                it[i] = it[i].copy(hour = wheelHour, minute = wheelMinute)
+                                            }
+                                            persist()
+                                        }
+                                        wheelTarget = null
+                                    }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (wheelTarget == -1) "Add" else "Save",
+                                    fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16161A),
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
         ListCard {
             for (idx in alarms.indices) {
                 val a = alarms[idx]
@@ -3024,7 +3077,13 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) { Text("⏰", fontSize = 15.sp) }
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
+                    Column(
+                        Modifier.weight(1f).clickable {
+                            wheelHour = a.hour
+                            wheelMinute = a.minute
+                            wheelTarget = idx
+                        },
+                    ) {
                         val hh = if (a.hour < 10) "0${a.hour}" else "${a.hour}"
                         val mm = if (a.minute < 10) "0${a.minute}" else "${a.minute}"
                         Text(
@@ -3043,31 +3102,16 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
                     Spacer(Modifier.width(6.dp))
                     Box(
                         Modifier.size(28.dp).clip(CircleShape).background(card2Color()).clickable {
-                            if (alarms.size > 1) {
-                                alarms = alarms.filterIndexed { i, _ -> i != idx }
-                                persist()
-                            }
+                            if (alarms.size > 1) pendingDelete = idx
                         },
                         contentAlignment = Alignment.Center,
-                    ) { Text("✕", fontSize = 12.sp, color = AccentRed) }
+                    ) { Text("🗑", fontSize = 12.sp) }
                 }
-                TimeStepper(
-                    hour = a.hour,
-                    minute = a.minute,
-                    onHour = { h ->
-                        alarms = alarms.toMutableList().also { it[idx] = a.copy(hour = h) }
-                        persist()
-                    },
-                    onMinute = { m ->
-                        alarms = alarms.toMutableList().also { it[idx] = a.copy(minute = m) }
-                        persist()
-                    },
-                )
                 // Day chooser — same idea as the watch's own alarm editor
                 // (time → days). Wire bytes 5..11 = Sun..Sat.
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     val dayLabels = listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")
                     val curDays = if (a.days.size == 7) a.days else List(7) { true }
@@ -3076,8 +3120,19 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
                         Box(
                             Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (on) AccentAmber else card2Color())
+                                .aspectRatio(1f)
+                                .shadow(if (on) 4.dp else 1.dp, CircleShape, clip = true)
+                                .clip(CircleShape)
+                                .background(
+                                    if (on) {
+                                        Brush.verticalGradient(listOf(Color(0xFFFFE08A), AccentAmber))
+                                    } else {
+                                        Brush.verticalGradient(
+                                            listOf(card2Color(), card2Color().copy(alpha = 0.75f)),
+                                        )
+                                    },
+                                )
+                                .border(1.dp, if (on) Color(0xFFFFF3C4) else lineColor(), CircleShape)
                                 .clickable {
                                     alarms = alarms.toMutableList().also { list ->
                                         val cd = if (list[idx].days.size == 7) list[idx].days else List(7) { true }
@@ -3086,14 +3141,13 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
                                         )
                                     }
                                     persist()
-                                }
-                                .padding(vertical = 6.dp),
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 dayLabels[d],
-                                fontSize = 11.sp,
-                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                                 color = if (on) Color(0xFF16161A) else txtColor(),
                             )
                         }
@@ -3110,16 +3164,8 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.Center,
         ) {
-            ActChip("Add alarm") {
-                // Watch firmware holds slots 0..4 only — never grow past 5
-                if (alarms.size < 5) {
-                    val nextId = (alarms.maxOfOrNull { it.id } ?: 0) + 1
-                    alarms = alarms + AlarmCfg(nextId, true, 8, 0, "Alarm $nextId")
-                    persist()
-                }
-            }
             SyncChip(if (synced) "Synced ✓" else "Sync to watch") {
                 scope.launch {
                     // Wait for the link first — syncing right after opening the
@@ -3174,6 +3220,117 @@ private fun AlarmsScreen(app: SmartwatchApp, onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+
+    pendingDelete?.let { i ->
+        val da = alarms.getOrNull(i)
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            containerColor = cardColor(),
+            title = {
+                Text(
+                    "Delete this alarm?",
+                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = txtColor(),
+                )
+            },
+            text = {
+                Text(
+                    (da?.let {
+                        val hh = if (it.hour < 10) "0${it.hour}" else "${it.hour}"
+                        val mm = if (it.minute < 10) "0${it.minute}" else "${it.minute}"
+                        "$hh:$mm · " + (if (it.label.isNotBlank()) it.label else "Alarm ${it.id}")
+                    } ?: "Alarm") + "\nThis can't be undone.",
+                    fontSize = 13.5.sp, color = mutColor(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (alarms.size > 1) {
+                        alarms = alarms.filterIndexed { idx2, _ -> idx2 != i }
+                        persist()
+                    }
+                    pendingDelete = null
+                }) {
+                    Text("Delete", color = Color(0xFFEF4444), fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text("Cancel", color = mutColor())
+                }
+            },
+        )
+    }
+}
+
+/**
+ * iOS-style vertical time wheel: items center-snap onto a highlighted band.
+ * `selected` seeds the start position; scrolling reports the settled value
+ * back through `onSelect` (live while dragging, committed on snap).
+ */
+@Composable
+private fun TimeWheel(
+    count: Int,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val itemH = 46.dp
+    val density = LocalDensity.current
+    val itemPx = with(density) { itemH.toPx() }
+    val panelH = itemH * 3
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = selected.coerceIn(0, count - 1))
+    val raw = state.firstVisibleItemIndex +
+        (state.firstVisibleItemScrollOffset.toFloat() / itemPx)
+    val current = raw.roundToInt().coerceIn(0, count - 1)
+
+    // Finger/fling settles → animate the nearest item into the band.
+    LaunchedEffect(state) {
+        var scrolling = false
+        snapshotFlow { state.isScrollInProgress }.collect { inProg ->
+            if (scrolling && !inProg && state.firstVisibleItemScrollOffset != 0) {
+                val target = (state.firstVisibleItemIndex +
+                    state.firstVisibleItemScrollOffset / itemPx)
+                    .roundToInt().coerceIn(0, count - 1)
+                state.animateScrollToItem(target)
+            }
+            scrolling = inProg
+        }
+    }
+    LaunchedEffect(current) {
+        if (current != selected) onSelect(current)
+    }
+
+    Box(
+        Modifier.fillMaxWidth().height(panelH),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Center selection band
+        Box(
+            Modifier.fillMaxWidth().height(itemH)
+                .background(card2Color(), RoundedCornerShape(10.dp)),
+        )
+        LazyColumn(
+            state = state,
+            contentPadding = PaddingValues(vertical = itemH),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth().height(panelH),
+        ) {
+            items(count) { i ->
+                val dist = abs(i - raw)
+                val alpha = (1f - dist * 0.30f).coerceIn(0.25f, 1f)
+                Box(
+                    Modifier.fillMaxWidth().height(itemH),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "%02d".format(i),
+                        fontSize = if (i == current) 24.sp else 18.sp,
+                        fontWeight = if (i == current) FontWeight.Bold else FontWeight.Normal,
+                        color = txtColor().copy(alpha = alpha),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -4197,6 +4354,8 @@ private fun DataStage(app: SmartwatchApp, goal: Int) {
     val kcal = app.keepFit.kcalToday.collectAsState().value
     val sportHist = app.keepFit.sportHistory.collectAsState().value
     val hrHist = app.keepFit.hrHistory.collectAsState().value
+    val spo2Now = app.keepFit.spo2Avg.collectAsState().value
+    val spo2Last = app.keepFit.spo2History.collectAsState().value.lastOrNull()?.second
     val activeMin = remember(sportHist, hrHist) {
         val nowS = System.currentTimeMillis() / 1000
         val offS = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000
@@ -4234,7 +4393,7 @@ private fun DataStage(app: SmartwatchApp, goal: Int) {
                     tint = Color(0xFF3B82F6).copy(alpha = 0.14f),
                     icon = { TimerGlyph(Color(0xFF3B82F6), 17.dp) },
                     value = activeMin.toString(),
-                    label = "Active Minutes",
+                    label = "Time",
                     bar = null,
                 )
             },
@@ -4242,8 +4401,8 @@ private fun DataStage(app: SmartwatchApp, goal: Int) {
                 SumCard(
                     tint = Color(0xFF3B82F6).copy(alpha = 0.14f),
                     icon = { LungGlyph(Color(0xFF3B82F6), 17.dp) },
-                    value = "—",
-                    label = "VO₂ Max",
+                    value = (spo2Now ?: spo2Last)?.let { "$it%" } ?: "—",
+                    label = "O2",
                     bar = null,
                 )
             },
@@ -4252,7 +4411,7 @@ private fun DataStage(app: SmartwatchApp, goal: Int) {
                     tint = Color(0xFF8B5CF6).copy(alpha = 0.14f),
                     icon = { Text("💓", fontSize = 15.sp) },
                     value = "—",
-                    label = "HRV",
+                    label = "Heart rhythm",
                     bar = null,
                 )
             },

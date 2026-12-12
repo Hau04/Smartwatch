@@ -32,13 +32,25 @@ class SettingsRepo(context: Context) {
     private val _themeMode = MutableStateFlow(prefs.getString("theme_mode", "system") ?: "system")
     val themeMode: StateFlow<String> = _themeMode
 
-    /** Raise-screen light time in seconds (0 = unset). Pushed on READY and on change. */
+    /** Raise-screen light time in seconds (0 = unset). Legacy pref — UI removed (watch handles it standalone). */
     var screenLightTime: Int = prefs.getInt("screen_light_time", 0)
         private set
 
     fun setScreenLightTime(secs: Int) {
         prefs.edit().putInt("screen_light_time", secs).apply()
         screenLightTime = secs
+    }
+
+    /**
+     * Shake → camera shutter (watch shake/volume-shutter actions). Persisted so
+     * app updates keep the preference; defaults ON (matches pre-persist behaviour).
+     */
+    private val _shakePhoto = MutableStateFlow(prefs.getBoolean("shake_photo", true))
+    val shakePhoto: StateFlow<Boolean> = _shakePhoto
+
+    fun setShakePhoto(v: Boolean) {
+        prefs.edit().putBoolean("shake_photo", v).apply()
+        _shakePhoto.value = v
     }
 
     /** First-run permission gate: false until user finishes the pre-entry permission screen. */

@@ -65,7 +65,6 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
             app.keepFit.state.collectLatest { st ->
                 if (st == LinkState.READY) {
                     sendVolumeMirror()
-                    pushScreenLightTime()
                     app.keepFit.pushWeather()
                 }
             }
@@ -253,23 +252,18 @@ class DeviceActionDispatcher(private val app: SmartwatchApp) {
         }
     }
 
-    private fun pushScreenLightTime() {
-        val secs = app.settings.screenLightTime
-        if (secs > 0) {
-            app.keepFit.sendAsync(Packets.screenLightTime(secs))
-        }
-    }
-
     private fun handle(action: Int) {
         when (action) {
             // Find-my-phone: watch asks the PHONE to ring — do not send findWatch.
             1 -> ringFindPhoneAlarm()
-            2 -> onShutter()
+            // Photo actions honour the persisted "Shake to take photo" switch.
+            2 -> if (app.settings.shakePhoto.value) onShutter()
             4 -> app.callBridge.onWatchEnd()
             8 -> app.callBridge.onWatchAnswer()
             5 -> app.keepFit.pushWeather() // GB: watch asks → re-send setWeatherData
-            65 -> openSystemCamera()
+            65 -> if (app.settings.shakePhoto.value) openSystemCamera()
             66, 67 -> {
+                if (!app.settings.shakePhoto.value) return
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastShutterAt < 1_200) return
                 lastShutterAt = now
