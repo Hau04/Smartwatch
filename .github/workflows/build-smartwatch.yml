@@ -86,7 +86,7 @@ jobs:
           KS="$HOME/.android/debug.keystore"
           echo "--- keytool ---"
           keytool -list -keystore "$KS" -storepass android 2>&1 | tee /tmp/kt.txt
-          EXPECTED=$(grep -m1 "SHA256:" /tmp/kt.txt | sed "s/.*SHA256: *//" | tr -d ":" | tr "A-F" "a-f")
+          EXPECTED=$(grep -m1 "SHA-256" /tmp/kt.txt | sed "s/.*): *//" | tr -d ":" | tr "A-F" "a-f")
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           echo "--- apksigner ---"
           "$APKSIGNER" verify --print-certs "$APK" 2>&1 | tee /tmp/as.txt
