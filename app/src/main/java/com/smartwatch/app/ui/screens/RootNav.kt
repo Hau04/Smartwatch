@@ -3323,7 +3323,6 @@ private fun SleepStage(app: SmartwatchApp) {
 
 @Composable
 private fun Spo2Stage(app: SmartwatchApp) {
-    val context = LocalContext.current
     val measuring = app.keepFit.spo2Measuring.collectAsState().value
     val avg = app.keepFit.spo2Avg.collectAsState().value
     val hist = app.keepFit.spo2History.collectAsState().value
@@ -3432,13 +3431,7 @@ private fun Spo2Stage(app: SmartwatchApp) {
         }
     }
     FullBtn(if (measuring) "Stop SpO₂" else "Measure SpO₂") {
-        val next = !measuring
-        app.keepFit.sendAsync(Packets.spo2(next))
-        Toast.makeText(
-            context,
-            if (next) "SpO₂ measure → watch (0x3E)" else "SpO₂ stopped",
-            Toast.LENGTH_SHORT,
-        ).show()
+        app.keepFit.sendAsync(Packets.spo2(!measuring))
     }
 }
 
