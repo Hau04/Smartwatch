@@ -237,6 +237,7 @@ fun RootNav(app: SmartwatchApp) {
     val permsDone by app.settings.permsDone.collectAsState()
     var route by remember { mutableStateOf("home") }
     var mapFrom by remember { mutableStateOf("home") } // map workout back-target
+    var healthStage by remember { mutableIntStateOf(0) } // health deep-link: 0=heart, 2=sleep, 4=data
     var openedSportRec by remember { mutableStateOf<Triple<Long, Int, Int>?>(null) }
     var openWeekRec by remember { mutableStateOf(false) }
     val themeMode by app.settings.themeMode.collectAsState()
@@ -289,7 +290,14 @@ fun RootNav(app: SmartwatchApp) {
                         "home", "home-empty" -> HomeScreen(
                             app,
                             empty = route == "home-empty",
-                            onGo = { route = it },
+                            onGo = { r ->
+                                when (r) {
+                                    "heart" -> { healthStage = 0; route = "health" }
+                                    "sleep" -> { healthStage = 2; route = "health" }
+                                    "data" -> { healthStage = 4; route = "health" }
+                                    else -> route = r
+                                }
+                            },
                             onOpenMap = { mapFrom = "home"; route = "mapworkout" },
                         )
                         "add" -> AddDeviceScreen(
@@ -298,7 +306,7 @@ fun RootNav(app: SmartwatchApp) {
                                 route = if (app.settings.watchAddr.value.isNullOrBlank()) "home-empty" else "home"
                             },
                         )
-                        "health" -> HealthScreen(app)
+                        "health" -> HealthScreen(app, healthStage)
                         "sport" -> SportScreen(
                             app = app,
                             onOpenSport = { mode ->
@@ -1803,7 +1811,10 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
         Card(
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = cardColor()),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .clickable { onGo(if (empty || addr.isNullOrBlank()) "add" else "device") },
         ) {
             if (empty || addr.isNullOrBlank()) {
                 Column(
@@ -1933,7 +1944,7 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = cardColor()),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable { onGo("data") },
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Text("Today's Activity", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = txtColor())
@@ -1992,7 +2003,7 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = cardColor()),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable { onGo("data") },
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Text("Weekly Activity", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = txtColor())
@@ -2040,7 +2051,7 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = cardColor()),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable { onGo("heart") },
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Text("Heart Rate", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = txtColor())
@@ -2073,7 +2084,7 @@ private fun HomeScreen(app: SmartwatchApp, empty: Boolean, onGo: (String) -> Uni
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = cardColor()),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable { onGo("sleep") },
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Text("Sleep Quality", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = txtColor())
@@ -3455,11 +3466,11 @@ private fun HealthSetScreen(onBack: () -> Unit) {
 // ───────────────────────── HEALTH (h-scroll stages) ─────────────────────────
 
 @Composable
-private fun HealthScreen(app: SmartwatchApp) {
+private fun HealthScreen(app: SmartwatchApp, initialStage: Int = 0) {
     val hrOn by app.settings.hrEnabled.collectAsState()
     val hr by app.keepFit.hrBpm.collectAsState()
     val goal by app.settings.goal.collectAsState()
-    var stage by remember { mutableIntStateOf(0) }
+    var stage by remember { mutableIntStateOf(initialStage) }
     var range by remember { mutableStateOf("Day") }
     val ranges = listOf("Day", "Week", "Month")
     val scroll = rememberScrollState()
