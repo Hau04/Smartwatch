@@ -35,7 +35,7 @@ jobs:
             echo "stable debug keystore restored"
           else
             echo "::error::DEBUG_KEYSTORE_B64 missing - refusing to build a random-key APK"
-            exit1
+            exit 1
           fi
 
       - name: Stamp versionCode from run number
@@ -71,11 +71,20 @@ jobs:
       - name: Verify stable signature (fail on random key)
         run: |
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -n1)
-          EXPECTED=$(keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android 2>/dev/null | grep -m1 "SHA256:" | sed 's/.*SHA256: *//' | tr -d ':' | tr 'A-F' 'a-f')
-          ACTUAL=$(apksigner verify --print-certs "$APK" | grep -m1 "SHA-256 digest" | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
+          KS="$HOME/.android/debug.keystore"
+          echo "--- keytool ---"
+          keytool -list -keystore "$KS" -storepass android 2>&1 | tee /tmp/kt.txt
+          EXPECTED=$(grep -m1 "SHA256:" /tmp/kt.txt | sed "s/.*SHA256: *//" | tr -d ":" | tr "A-F" "a-f")
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          echo "--- apksigner ---"
+          "$APKSIGNER" verify --print-certs "$APK" 2>&1 | tee /tmp/as.txt
+          ACTUAL=$(grep -m1 "SHA-256 digest" /tmp/as.txt | awk "{print \$NF}" | tr -d ":" | tr "A-F" "a-f")
           echo "stable=$EXPECTED"
           echo "apk=$ACTUAL"
-          if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then echo "::error::APK signature drifted from stable keystore"; exit1; fi
+          if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::APK signature drifted from stable keystore"
+            exit 1
+          fi
           echo "signature OK"
 
       - name: Collect APK + checksum
